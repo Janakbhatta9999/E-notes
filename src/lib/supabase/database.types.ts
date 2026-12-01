@@ -102,6 +102,11 @@ export type CurriculumReviewItemRow = {
   created_at: string;
 };
 
+export type PublicCurriculumCandidateRow = Pick<
+  CurriculumReviewItemRow,
+  "subject_id" | "candidate_type" | "candidate_number" | "candidate_unit_title" | "title_en"
+>;
+
 export type ResourceRow = Timestamped & {
   title: string;
   slug: string;
@@ -125,6 +130,22 @@ export type ResourceRow = Timestamped & {
   published_at: string | null;
 };
 
+export type IssueReportRow = {
+  id: string;
+  resource_id: string | null;
+  resource_url: string | null;
+  issue_type: "broken_file" | "incorrect_label" | "unreadable_file" | "content_concern" | "other";
+  details: string | null;
+  status: "new" | "reviewing" | "resolved" | "dismissed";
+  created_at: string;
+};
+
+export type AdminProfileRow = {
+  user_id: string;
+  role: "admin";
+  created_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -137,6 +158,8 @@ export type Database = {
       units: Table<UnitRow>;
       curriculum_review_items: Table<CurriculumReviewItemRow>;
       resources: Table<ResourceRow>;
+      issue_reports: Table<IssueReportRow>;
+      admin_profiles: Table<AdminProfileRow>;
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;

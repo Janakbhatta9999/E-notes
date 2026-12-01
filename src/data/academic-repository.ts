@@ -1,6 +1,14 @@
 import { connection } from "next/server";
 import { createPublicSupabaseClient } from "@/lib/supabase/server";
-import type { ChapterRow, GradeRow, ResourceRow, StreamRow, SubjectRow, UnitRow } from "@/lib/supabase/database.types";
+import type {
+  ChapterRow,
+  GradeRow,
+  PublicCurriculumCandidateRow,
+  ResourceRow,
+  StreamRow,
+  SubjectRow,
+  UnitRow,
+} from "@/lib/supabase/database.types";
 
 export type AcademicDataResult =
   | { status: "unconfigured" }
@@ -11,6 +19,7 @@ export type AcademicDataResult =
       subjects: SubjectRow[];
       chapters: ChapterRow[];
       units: UnitRow[];
+      provisionalCandidates: PublicCurriculumCandidateRow[];
       resources: ResourceRow[];
       curriculumSchemaAvailable: boolean;
     };
@@ -22,12 +31,25 @@ export async function getPublicAcademicData(): Promise<AcademicDataResult> {
     return { status: "unconfigured" };
   }
 
-  const [streamsResult, gradesResult, subjectsResult, chaptersResult, unitsResult, resourcesResult] = await Promise.all([
+  const [
+    streamsResult,
+    gradesResult,
+    subjectsResult,
+    chaptersResult,
+    unitsResult,
+    candidatesResult,
+    resourcesResult,
+  ] = await Promise.all([
     supabase.from("streams").select("*").eq("is_active", true).order("sort_order"),
     supabase.from("grades").select("*").eq("is_active", true).order("sort_order"),
     supabase.from("subjects").select("*").eq("is_active", true).order("sort_order"),
     supabase.from("chapters").select("*").eq("is_active", true).order("sort_order"),
     supabase.from("units").select("*").eq("is_active", true).eq("verification_status", "verified").order("sort_order"),
+    supabase
+      .from("curriculum_review_items")
+      .select("subject_id,candidate_type,candidate_number,candidate_unit_title,title_en")
+      .eq("verification_status", "pending_verification")
+      .order("candidate_number"),
     supabase.from("resources").select("*").eq("status", "published").order("published_at", { ascending: false }),
   ]);
 
@@ -45,6 +67,9 @@ export async function getPublicAcademicData(): Promise<AcademicDataResult> {
   }
   if (unitsResult.error && unitsResult.error.code !== "PGRST205") {
     throw new Error(`Could not load verified units from Supabase: ${unitsResult.error.message}`);
+  }
+  if (candidatesResult.error && candidatesResult.error.code !== "PGRST205") {
+    throw new Error(`Could not load provisional curriculum candidates from Supabase: ${candidatesResult.error.message}`);
   }
   if (resourcesResult.error) {
     throw new Error(`Could not load published resources from Supabase: ${resourcesResult.error.message}`);
@@ -65,6 +90,7 @@ export async function getPublicAcademicData(): Promise<AcademicDataResult> {
           verification_status: "legacy_unverified" as const,
         })),
     units: curriculumSchemaAvailable ? unitsResult.data : [],
+    provisionalCandidates: candidatesResult.error ? [] : candidatesResult.data,
     resources: resourcesResult.data,
     curriculumSchemaAvailable,
   };

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { messages, type Locale } from "@/i18n";
+import type { PublicCurriculumCandidateRow } from "@/lib/supabase/database.types";
 
 export type ChapterExplorerItem = {
   id: string;
@@ -130,5 +131,106 @@ export function ChapterExplorer({ chapters, locale, hrefPrefix }: ChapterExplore
         </div>
       )}
     </div>
+  );
+}
+
+type ProvisionalCurriculumProps = {
+  candidates: PublicCurriculumCandidateRow[];
+  locale: Locale;
+};
+
+type CandidateGroup = {
+  key: string;
+  title: string;
+  unitNumber: number | null;
+  sortOrder: number;
+  chapters: PublicCurriculumCandidateRow[];
+};
+
+export function ProvisionalCurriculum({ candidates, locale }: ProvisionalCurriculumProps) {
+  const t = messages[locale];
+  const groups = useMemo(() => {
+    const grouped = new Map<string, CandidateGroup>();
+    const normalize = (value: string) => value.trim().toLocaleLowerCase();
+
+    candidates
+      .filter((candidate) => candidate.candidate_type === "unit_candidate")
+      .forEach((candidate) => {
+        const key = normalize(candidate.title_en);
+        grouped.set(key, {
+          key,
+          title: candidate.title_en,
+          unitNumber: candidate.candidate_number,
+          sortOrder: candidate.candidate_number,
+          chapters: [],
+        });
+      });
+
+    candidates
+      .filter((candidate) => candidate.candidate_type === "chapter_candidate")
+      .forEach((candidate) => {
+        const unitTitle = candidate.candidate_unit_title?.trim();
+        const key = unitTitle ? normalize(unitTitle) : "proposed-chapters";
+        const group = grouped.get(key) ?? {
+          key,
+          title: unitTitle || t.proposedChaptersHeading,
+          unitNumber: null,
+          sortOrder: candidate.candidate_number,
+          chapters: [],
+        };
+        group.chapters.push(candidate);
+        grouped.set(key, group);
+      });
+
+    const topicGroups = candidates.filter((candidate) => candidate.candidate_type === "topic_group_candidate");
+    if (topicGroups.length > 0) {
+      grouped.set("topic-groups", {
+        key: "topic-groups",
+        title: t.proposedTopicsHeading,
+        unitNumber: null,
+        sortOrder: Number.MAX_SAFE_INTEGER,
+        chapters: topicGroups,
+      });
+    }
+
+    return Array.from(grouped.values()).sort((a, b) => {
+      if (a.key === "topic-groups") return 1;
+      if (b.key === "topic-groups") return -1;
+      return a.sortOrder - b.sortOrder;
+    });
+  }, [candidates, t.proposedChaptersHeading, t.proposedTopicsHeading]);
+
+  if (candidates.length === 0) return null;
+
+  return (
+    <section className="mt-12 rounded-2xl border border-amber-200 bg-amber-50/60 p-5 sm:p-7" aria-labelledby="provisional-curriculum-title">
+      <div className="mb-5">
+        <h2 id="provisional-curriculum-title" className="text-xl font-bold text-brand-dark">
+          {t.provisionalCurriculumTitle}
+        </h2>
+        <p className="mt-2 text-sm leading-6 text-amber-950">{t.provisionalCurriculumDescription}</p>
+      </div>
+      <div className="space-y-3">
+        {groups.map((group, index) => (
+          <details key={group.key} open={index === 0} className="rounded-xl border border-amber-200 bg-white">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-4 font-bold text-brand-dark [&::-webkit-details-marker]:hidden">
+              <span>
+                {group.unitNumber
+                  ? `${t.unitLabel} ${group.unitNumber}: ${group.title}`
+                  : group.title}
+              </span>
+              <span className="text-sm font-semibold text-muted">{group.chapters.length}</span>
+            </summary>
+            <ol className="space-y-2 border-t border-amber-100 px-5 py-4">
+              {group.chapters.map((candidate) => (
+                <li key={`${candidate.candidate_type}-${candidate.candidate_number}`} className="text-sm text-brand-dark">
+                  {candidate.title_en}
+                </li>
+              ))}
+            </ol>
+          </details>
+        ))}
+      </div>
+    </section>
   );
 }

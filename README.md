@@ -22,9 +22,32 @@ Open [http://localhost:3000](http://localhost:3000).
 3. Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from the Supabase project settings. Legacy anon keys are also accepted, but new projects should use a publishable key.
 4. Restart the Next.js development server.
 
-The public app uses only the Supabase publishable key, with RLS enabled. Never use a secret key in public code or commit `.env.local`. The curriculum migration adds the 16 Grade 11–12 subjects and stores the supplied topics as private pending-review candidates; it does not publish unverified units or chapters. See the [curriculum seed-data report](./docs/curriculum-seed-report.md) for counts, source limitations, and a query to report the live database state.
+The public app uses only the Supabase publishable key, with RLS enabled. Never use a secret key in public code or commit `.env.local`. Supplied topics remain pending review and are not published as verified units or chapters. A later migration exposes only candidate headings and unit labels to the public pages, clearly marked as unverified; detailed review notes remain private. See the [curriculum seed-data report](./docs/curriculum-seed-report.md) for counts, source limitations, and a query to report the live database state.
+
+Migration `20261201140000_add_grade11_physics_sample_note.sql` publishes one original, English Grade 11 Physics note linked to the verified “Physical Quantities” chapter. It is not CDC-authored text; its SI reference and curriculum alignment are identified in the resource.
 
 If Supabase is not configured, public pages show a setup notice instead of silently substituting sample data. Database query failures are surfaced through the app error state.
+
+## Authentication
+
+Visit `/en/auth` or `/ne/auth` to create an account or sign in with email/password or Google. Authentication uses the existing Supabase URL and publishable key; no service-role key is sent to the browser. Learning pages remain public.
+
+In Supabase Authentication > Providers, enable Email and Google and configure Google's client ID and secret. In Google Cloud, add the Supabase callback URL shown in the Google provider settings (typically `https://<project-ref>.supabase.co/auth/v1/callback`) as an authorized redirect URI. In Supabase Authentication > URL Configuration, allow both app callback URLs for each origin you use (for local development, `http://localhost:3000/en/auth`, `http://localhost:3000/ne/auth`, and the same paths on `http://127.0.0.1:3000`; add the corresponding paths for your deployed domain). Email confirmation behavior is controlled by the Supabase project's Email provider settings.
+
+## Configure the AI Study Assistant
+
+Set `EXPLABS_API_KEY` in `.env.local` to enable the bilingual AI Study Assistant. The key is used only by the server-side chat route and must never be exposed in client code. Chat messages and relevant excerpts from published web-based notes are sent to Experiential Labs to generate answers, with source links shown in the chat. PDF contents are not searchable yet. If the key is missing, chat requests return a configuration error.
+
+## Admin workflow
+
+1. Apply all migrations in `supabase/migrations` including `20261201100000_issue_reports.sql` and `20261201120000_admin_workflow.sql`.
+2. Create or select an email/password user in Supabase **Authentication > Users**, then insert their `user_id` into `public.admin_profiles` via the SQL Editor:
+   ```sql
+   insert into public.admin_profiles (user_id, role)
+   values ('<auth-user-uuid>', 'admin');
+   ```
+3. Optionally set `SUPABASE_SECRET_KEY` (server-only) in `.env.local`.
+4. Sign in at `/admin/login` to manage resources, upload/preview PDFs, manage subjects/chapters, and review issue reports.
 
 ## Checks
 

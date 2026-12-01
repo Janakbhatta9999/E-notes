@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ContentLoading } from "@/components/public/ContentLoading";
 import { DatabaseSetupNotice } from "@/components/public/DatabaseSetupNotice";
@@ -6,6 +7,19 @@ import { PageHeader } from "@/components/public/PageHeader";
 import { ResourceGrid } from "@/components/public/ResourceGrid";
 import { getPublicAcademicData } from "@/data/academic-repository";
 import { isLocale, messages } from "@/i18n";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale } = await params;
+  if (!isLocale(locale)) return {};
+  return {
+    title: messages[locale].search,
+    description: messages[locale].searchLibraryDescription,
+  };
+}
 
 type SearchFilters = {
   q?: string | string[];

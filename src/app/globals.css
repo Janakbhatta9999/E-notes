@@ -51,13 +51,88 @@ html {
 }
 
 body {
-  background-color: #f8fafc;
-  color: #1e293b;
+  background-color: var(--color-page-bg);
+  color: var(--color-text);
   min-height: 100vh;
   display: flex;
   flex-direction: column;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+html[data-text-size="large"] {
+  font-size: 17px;
+}
+
+html.dark {
+  color-scheme: dark;
+  --color-brand-dark: #f1f5f9;
+  --color-science-dark: #93c5fd;
+  --color-science-bg: rgba(37, 99, 235, 0.18);
+  --color-management-dark: #6ee7b7;
+  --color-management-bg: rgba(5, 150, 105, 0.18);
+  --color-page-bg: #0b1120;
+  --color-surface: #111827;
+  --color-border: #1e293b;
+  --color-text: #e2e8f0;
+  --color-muted: #94a3b8;
+  --color-light: #64748b;
+}
+
+html.dark .bg-white {
+  background-color: #111827;
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/60 {
+  background-color: rgba(217, 119, 6, 0.15);
+  border-color: rgba(217, 119, 6, 0.35);
+}
+
+html.dark .text-amber-950,
+html.dark .text-amber-900,
+html.dark .text-amber-800 {
+  color: #fde68a;
+}
+
+html.dark .bg-emerald-50 {
+  background-color: rgba(5, 150, 105, 0.15);
+  border-color: rgba(5, 150, 105, 0.35);
+}
+
+html.dark .text-emerald-800,
+html.dark .text-emerald-950 {
+  color: #a7f3d0;
+}
+
+html.dark .bg-red-50 {
+  background-color: rgba(220, 38, 38, 0.15);
+}
+
+html.dark .text-red-700 {
+  color: #fca5a5;
+}
+
+html.dark .bg-slate-100 {
+  background-color: #1e293b;
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #0f172a;
+  color: #f1f5f9;
+}
+
+html.dark .hero-bg form.bg-white {
+  background-color: #0f172a;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+html.dark .hero-bg form.bg-white input {
+  background-color: transparent;
+  color: #f8fafc;
 }
 
 /* Focus ring — accessible */

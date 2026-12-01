@@ -1,8 +1,8 @@
 # eNotes Nepal --- Technical Architecture & Development Plan
 
 **Document type:** Technical Architecture and Development Plan (TADP)\
-**Version:** 1.0\
-**Date:** 24 November 2026\
+**Version:** 1.1\
+**Date:** 28 November 2026\
 **Product:** eNotes Nepal (temporary working name)\
 **Companion document:** `eNotes_Nepal_PRD.md`\
 **Purpose:** Turn the approved product requirements into an
@@ -33,8 +33,10 @@ website** using:
                                                   subjects, chapters,
                                                   resources, metadata
 
-  Authentication          Supabase Auth           Administrator sign-in
-                                                  only
+  Authentication          Supabase Auth           Optional student
+                                                  email/Google sign-in;
+                                                  admin authorization
+                                                  remains separate
 
   File storage            Supabase Storage        PDFs and other approved
                                                   learning files
@@ -56,8 +58,9 @@ website** using:
 
 **Why this stack:** It supports a real content-management workflow
 without requiring a large custom backend. Next.js handles the public
-website; Supabase provides the database, admin authentication, and file
-storage; Vercel provides a straightforward deployment path.
+website; Supabase provides the database, optional student authentication,
+future admin authentication, and file storage; Vercel provides a
+straightforward deployment path.
 
 Start on free tiers where available. Free-tier quotas, limits, and
 commercial-use terms can change, so check the providers' current pricing
@@ -66,9 +69,29 @@ that hosting or storage will remain free forever.
 
 ### Architecture principle
 
-Keep the first release deliberately small. Build the public resource
-library and a secure, usable admin workflow before considering student
-accounts, quizzes, bookmarks, payments, or advertising.
+Keep the public resource library open to everyone. Optional student
+email/password and Google authentication is implemented, but does not
+gate resources or provide a dashboard. Keep admin authorization,
+quizzes, bookmarks, payments, and advertising as separate features.
+
+### Current authentication implementation
+
+-   Student sign-up/sign-in uses Supabase Auth with email/password or
+    Google; users can sign out from the site navigation.
+-   Authentication routes are `/en/auth` and `/ne/auth`. Successful
+    sign-in returns to the corresponding public homepage.
+-   The browser uses the Supabase publishable key and persisted
+    Supabase client session. No protected student data or operations
+    depend on that client-side session.
+-   Email confirmation behavior is configured in Supabase Auth.
+-   Google OAuth credentials are configured in Supabase Auth provider
+    settings. The Google client secret must never be added to the app,
+    `.env.local`, or a `NEXT_PUBLIC_` variable.
+-   Supabase's Google callback URI is registered in Google Cloud;
+    application redirect URLs (`/en/auth` and `/ne/auth`) are allowed in
+    Supabase URL Configuration.
+-   No student dashboard, profile editing, bookmarks, or progress
+    tracking is currently implemented.
 
 ------------------------------------------------------------------------
 
@@ -81,6 +104,9 @@ The implementation must preserve these confirmed requirements:
 -   Interface languages: English and Nepali.
 -   Public access: students can browse, read, and download without
     signing in.
+-   Optional student access: users may register or sign in with
+    email/password or Google, but no learning resource requires an
+    account.
 -   Content formats: web-based notes and PDFs.
 -   Admin access: protected separately from public student access.
 -   Monetization: no advertising dependency for the initial launch;
@@ -102,43 +128,33 @@ location so it can be changed without editing many files.
 ## 3. System architecture
 
 ``` text
-                         PUBLIC VISITORS
+         PUBLIC VISITORS + OPTIONAL SIGNED-IN STUDENTS
                     Mobile / Tablet / Desktop
                                 |
                                 v
                     Next.js Website (Vercel)
                  App Router + TypeScript + Tailwind
-                                |
-              +-----------------+-----------------+
-              |                 |                 |
-              v                 v                 v
-         Public pages       Search/filter      Resource reader
-              |                 |                 |
-              +-----------------+-----------------+
-                                |
-                         Server-side data access
-                                |
-                 +--------------+---------------+
-                 |                              |
-                 v                              v
-          Supabase PostgreSQL             Supabase Storage
-       academic structure + metadata      published PDFs/files
-                 ^
-                 |
-          Protected admin operations
-                 |
-          Admin dashboard (Next.js)
-                 |
-          Supabase Auth + role checks
+                      /                     \
+                     v                       v
+       Server-side public data access    Supabase Auth client
+                     |                   (student sessions only)
+              +------+-------+                    |
+              |              |                    v
+              v              v             Supabase Auth
+     Supabase PostgreSQL  Supabase Storage
+      public academic     published files
+        data and RLS
+
+        Admin dashboard (future) -> Supabase Auth + server role checks
 ```
 
 ### Responsibilities
 
 **Next.js application** - Renders public pages and resource detail
-pages. - Provides language-aware routing and metadata. - Provides the
-protected admin interface. - Validates form input and performs
-authorized server-side mutations. - Connects to Supabase using
-appropriately scoped credentials.
+pages. - Provides language-aware routing and metadata. - Will provide a
+protected admin interface when that workflow is implemented. - Validates
+form input and performs authorized server-side mutations. - Connects to
+Supabase using appropriately scoped credentials.
 
 **Supabase PostgreSQL** - Stores academic structure and resource
 metadata. - Stores publication status, language, source, and update
@@ -175,9 +191,13 @@ Example routes:
 │   └── /past-papers/[resourceSlug]
 ├── /model-questions
 ├── /search
+├── /ai-tutor
 ├── /about
 ├── /contact
 ├── /report-issue
+├── /en/auth and /ne/auth (student sign-in/sign-up)
+├── /api/ai-tutor and /api/report-issue
+├── /sitemap.xml and /robots.txt
 └── /admin
     ├── /admin/login
     ├── /admin/dashboard
@@ -461,11 +481,39 @@ grade-11/science/physics/chapter-01/kinematics-notes.pdf
 
 ## 7. Authentication, authorization, and security
 
-Public students do not need accounts. Only administrators authenticate.
+Student authentication is optional and does not grant access to
+protected data or administrative operations. The public learning
+library remains available without signing in.
+
+### Optional student authentication (implemented)
+
+-   Use Supabase Auth for email/password sign-up and sign-in, Google
+    OAuth sign-in, and sign-out.
+-   Provide localized routes at `/en/auth` and `/ne/auth`; on successful
+    sign-in return to the matching public homepage.
+-   The browser client uses the public Supabase URL and publishable key.
+    Supabase JS persists and refreshes the browser session; this session
+    currently drives only signed-in navigation state.
+-   Email-confirmation behavior is controlled by the Supabase project's
+    Email provider settings. Show callback and provider errors to users.
+-   Configure Google Client ID and Client Secret in Supabase Auth
+    provider settings. Register Supabase's callback URI in Google Cloud,
+    and allow the app's locale URLs in Supabase URL Configuration.
+-   Never put the Google Client Secret in app code or environment
+    variables.
+-   There is no student dashboard, profile editing, bookmark storage, or
+    progress tracking yet.
+
+### Administrator authentication and authorization (separate scope)
+
+The admin interface and its role checks are future work. Student
+authentication must not be used as a substitute for administrator
+authorization.
 
 ### Required safeguards
 
--   Use Supabase Auth for administrator sign-in.
+-   Use Supabase Auth for administrator sign-in when the admin workflow
+    is implemented.
 -   Create administrator profiles deliberately; do not allow public
     self-registration as an admin.
 -   Enforce admin authorization on the server for every create, update,
@@ -493,10 +541,10 @@ Every protected operation must be checked on the server and enforced by
 database policies where applicable.
 
 Before launch, test access using: 1. A logged-out visitor. 2. A normal
-authenticated user, if one exists in the test environment. 3. An
-administrator.
+student account. 3. An administrator when the admin workflow exists.
 
-Verify that only the administrator can perform administrative actions.
+Verify that student accounts cannot perform administrative actions and
+that only an authorized administrator can do so.
 
 ------------------------------------------------------------------------
 
@@ -633,8 +681,11 @@ enotes-nepal/
 │   │   │   ├── past-papers/
 │   │   │   ├── model-questions/
 │   │   │   ├── search/
+│   │   │   ├── ai-tutor/
 │   │   │   ├── about/
-│   │   │   └── contact/
+│   │   │   ├── contact/
+│   │   │   ├── report-issue/
+│   │   │   └── auth/
 │   │   ├── admin/
 │   │   │   ├── login/
 │   │   │   ├── dashboard/
@@ -642,7 +693,11 @@ enotes-nepal/
 │   │   │   ├── subjects/
 │   │   │   └── reports/
 │   │   ├── api/
+│   │   │   ├── ai-tutor/
+│   │   │   └── report-issue/
 │   │   ├── layout.tsx
+│   │   ├── robots.ts
+│   │   ├── sitemap.ts
 │   │   └── globals.css
 │   ├── components/
 │   │   ├── layout/
@@ -841,6 +896,13 @@ Select Grade 11. 4. Open Physics. 5. Open a chapter. 6. Open a web note.
 7. Open or download a PDF. 8. Change interface language. 9. Search for a
 resource. 10. Use filters.
 
+**Authentication journey** 1. Open the localized sign-in page. 2. Create
+an account or sign in with email/password or Google. 3. Complete email
+confirmation if enabled. 4. Confirm successful sign-in returns to the
+public homepage. 5. Sign out. 6. Confirm all public resources remain
+available while signed out. 7. Confirm a failed provider callback shows
+an actionable error.
+
 **Admin journey** 1. Open admin login. 2. Sign in. 3. Create a draft
 resource. 4. Upload a permitted PDF. 5. Preview it. 6. Publish it. 7.
 Confirm it appears publicly. 8. Edit or unpublish it. 9. Review an issue
@@ -866,13 +928,15 @@ Typical variables may include:
 
 ``` env
 NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
-SUPABASE_SERVICE_ROLE_KEY=
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+NEXT_PUBLIC_SUPABASE_ANON_KEY= # legacy fallback
+SUPABASE_SECRET_KEY=           # server-only; reserved for admin workflows
+EXPLABS_API_KEY=               # server-only
 ```
 
-Use the current Supabase client recommendations when implementing
-authentication and server access. The service-role key must remain
-server-only and must never be exposed to the browser.
+Google OAuth credentials are entered in Supabase Auth provider settings,
+not in this file. Keep all Supabase secret keys server-only and never
+expose them to the browser.
 
 ### Deployment sequence
 
@@ -979,6 +1043,9 @@ The MVP is complete only when all of the following are true:
 -   [ ] Grade 11 and Grade 12 are available under both streams.
 -   [ ] Subjects and chapters are loaded from the database.
 -   [ ] Visitors can browse without logging in.
+-   [ ] Optional email/password and Google sign-in works, and visitors
+    can still use every public resource while signed out.
+-   [ ] Sign-out and authentication error states work.
 -   [ ] English and Nepali interface options work.
 -   [ ] Resource language is clearly displayed.
 -   [ ] Web notes can be read.
@@ -997,10 +1064,12 @@ The MVP is complete only when all of the following are true:
 
 ------------------------------------------------------------------------
 
-## 19. First implementation task
+## 19. Initial implementation task (historical)
 
-Do not start with the database, admin dashboard, or PDF upload. First
-create a clean, runnable application foundation.
+The original bootstrap task below describes the project's first setup.
+The repository now has a working Supabase-backed app and optional
+student authentication; these existing capabilities must not be removed
+or replaced by temporary sample data.
 
 ### First task for the AI coding assistant
 
@@ -1016,8 +1085,10 @@ create a clean, runnable application foundation.
     -   Grade 11 and Grade 12 entry points.
     -   Past Papers and Model Questions links.
 5.  Make the page responsive for mobile and desktop.
-6.  Do not connect Supabase yet.
-7.  Do not add authentication, payments, ads, or student accounts.
+6.  Preserve existing Supabase configuration and follow Section 7 for
+    the optional student authentication that is now implemented.
+7.  Do not add admin authentication, payments, ads, or a student
+    dashboard unless separately requested.
 8.  Run the project and report the exact command used.
 9.  List every file created or changed.
 10. Explain the important parts of the code in beginner-friendly
@@ -1039,8 +1110,10 @@ Use this project instruction when starting a coding session:
 >
 > The product is a mobile-first, bilingual (English and Nepali)
 > educational resource website for Nepal NEB Grade 11 and 12 Science and
-> Management students. Students browse for free without login.
-> Administrators use protected access to manage resources.
+> Management students. Students browse for free without login; optional
+> email/password and Google sign-in is available, but does not gate
+> resources. A student dashboard is not implemented. Administrators
+> require separately protected access to manage resources.
 >
 > Follow the MVP scope. Implement one small, testable task at a time.
 > Before changing files, inspect the existing project and explain your

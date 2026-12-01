@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ContentLoading } from "@/components/public/ContentLoading";
@@ -7,6 +8,23 @@ import { PageHeader } from "@/components/public/PageHeader";
 import { getPublicAcademicData } from "@/data/academic-repository";
 import { createPublicSupabaseClient } from "@/lib/supabase/server";
 import { isLocale, messages } from "@/i18n";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string; slug: string }>;
+}): Promise<Metadata> {
+  const { locale, slug } = await params;
+  if (!isLocale(locale)) return {};
+  const academicData = await getPublicAcademicData();
+  if (academicData.status !== "ready") return { title: slug };
+  const resource = academicData.resources.find((item) => item.slug === slug);
+  if (!resource) return { title: slug };
+  return {
+    title: resource.title,
+    description: resource.description || `${resource.title} — eNotes Nepal`,
+  };
+}
 
 function isHttpUrl(value: string | null): value is string {
   if (!value) return false;

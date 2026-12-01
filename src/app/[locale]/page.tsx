@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ContentLoading } from "@/components/public/ContentLoading";
@@ -6,6 +7,22 @@ import { DatabaseSetupNotice } from "@/components/public/DatabaseSetupNotice";
 import { ResourceGrid } from "@/components/public/ResourceGrid";
 import { getPublicAcademicData } from "@/data/academic-repository";
 import { isLocale, messages } from "@/i18n";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale } = await params;
+  if (!isLocale(locale)) return {};
+  const t = messages[locale];
+  return {
+    title: locale === "ne"
+      ? "eNotes Nepal — कक्षा ११ र १२ का निःशुल्क अध्ययन सामग्री"
+      : "eNotes Nepal — Free Study Resources for NEB Grade 11 & 12",
+    description: t.homeDescription,
+  };
+}
 
 export default function LocaleHome({ params }: { params: Promise<{ locale: string }> }) {
   return (
@@ -103,22 +120,26 @@ async function LocaleHomeContent({ params }: { params: Promise<{ locale: string 
             ) : (
               <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
                 {streams.map((stream) => {
+                  const isManagement = stream.slug === "management";
                   const streamName = ne ? stream.name_ne || stream.name_en : stream.name_en;
-                  const streamClass = stream.slug === "management"
+                  const streamClass = isManagement
                     ? "bg-management-bg text-management-dark"
                     : "bg-science-bg text-science-dark";
+                  const gradeHoverClass = isManagement
+                    ? "hover:bg-management-bg hover:text-management-dark"
+                    : "hover:bg-science-bg hover:text-science-dark";
 
                   return (
                     <article key={stream.id} className="rounded-2xl border border-border p-4">
-                      <div className="flex items-center gap-3">
-                        <span className={`grid h-10 w-10 place-items-center rounded-xl text-sm font-black ${streamClass}`}>
-                          {stream.slug === "management" ? "M" : "S"}
+                      <Link href={`/${locale}/${stream.slug}`} className="group flex items-center gap-3">
+                        <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl text-sm font-black ${streamClass}`}>
+                          {isManagement ? "M" : "S"}
                         </span>
                         <div>
-                          <h3 className="font-bold">{streamName}</h3>
+                          <h3 className="font-bold group-hover:underline">{streamName}</h3>
                           <p className="mt-0.5 text-xs text-muted">{ne ? stream.description_ne || stream.description_en : stream.description_en}</p>
                         </div>
-                      </div>
+                      </Link>
                       {grades.length === 0 ? (
                         <p className="mt-4 text-sm text-muted">{t.noActiveGrades}</p>
                       ) : (
@@ -127,7 +148,7 @@ async function LocaleHomeContent({ params }: { params: Promise<{ locale: string 
                             <Link
                               key={grade.id}
                               href={`/${locale}/${stream.slug}/grade-${grade.number}`}
-                              className="flex items-center justify-between rounded-lg bg-page-bg px-3 py-2.5 text-sm font-semibold text-brand-dark transition-colors hover:bg-science-bg hover:text-science-dark"
+                              className={`flex items-center justify-between rounded-lg bg-page-bg px-3 py-2.5 text-sm font-semibold text-brand-dark transition-colors ${gradeHoverClass}`}
                             >
                               {ne ? grade.label_ne || grade.label_en : grade.label_en}
                               <span aria-hidden="true">→</span>

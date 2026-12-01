@@ -1,9 +1,25 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ContentLoading } from "@/components/public/ContentLoading";
 import { PageHeader } from "@/components/public/PageHeader";
-import { isLocale } from "@/i18n";
+import { isLocale, messages } from "@/i18n";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale } = await params;
+  if (!isLocale(locale)) return {};
+  return {
+    title: messages[locale].contact,
+    description: locale === "ne"
+      ? "सहयोग लिनुहोस् वा समस्या रिपोर्ट गर्नुहोस्।"
+      : "Get help or report an issue with any resource on eNotes Nepal.",
+  };
+}
 
 export default function ContactPage({ params }: { params: Promise<{ locale: string }> }) {
   return (

@@ -2,9 +2,9 @@
 
 ## eNotes Nepal --- Grade 11 & 12 Science and Management
 
-**Document status:** Initial product specification\
-**Version:** 1.0\
-**Date:** 24 November 2026\
+**Document status:** Updated product specification\
+**Version:** 1.1\
+**Date:** 28 November 2026\
 **Working product name:** eNotes Nepal (provisional; final brand name
 not supplied)\
 **Initial market:** Nepal\
@@ -87,6 +87,9 @@ topic - Resource type
 -   Management
 -   Past Papers
 -   Model Questions
+-   Search
+-   AI Study Assistant
+-   Sign in / Sign out (optional student account)
 -   About
 -   Contact / Report an Issue
 
@@ -137,7 +140,8 @@ The following decisions are confirmed for the initial product direction:
   Language                            English and Nepali
 
   Access                              Free access; no student login
-                                      required
+                                      required to browse; optional
+                                      student accounts are supported
 
   Content format                      Both web-based notes and PDFs
 
@@ -167,6 +171,11 @@ The following decisions are confirmed for the initial product direction:
 -   Students must be able to browse, read, and download publicly
     available resources without creating an account.
 -   Do not add a mandatory student sign-in wall to notes or past papers.
+-   Offer optional student sign-up and sign-in using email/password or
+    Google; account use must not change public resource access.
+-   Signed-in users can sign out from the site navigation. Successful
+    sign-in returns to the public homepage; a separate student
+    dashboard is not part of the current scope.
 -   Keep administrator access protected separately.
 -   Avoid collecting personal information unless a specific feature
     genuinely requires it.
@@ -285,6 +294,30 @@ For the first release, a simple protected admin interface or a secure
 content-management workflow is sufficient. A large multi-role dashboard
 is not required.
 
+### 6.11 Optional student authentication
+
+-   Support account creation and sign-in with email/password and Google.
+-   Provide sign-in/sign-out controls in the site navigation in English
+    and Nepali.
+-   Treat authentication as optional; keep all published learning
+    resources, search, and issue reporting available to signed-out
+    visitors.
+-   Do not imply that sign-in provides a student dashboard, saved
+    resources, or progress tracking until those features are separately
+    implemented.
+-   Show authentication success, email-confirmation guidance, and
+    provider/callback errors clearly.
+
+### 6.12 AI Study Assistant
+
+-   Provide an optional bilingual chat interface (`/en/ai-tutor` and
+    `/ne/ai-tutor`) grounded in published web-based study notes.
+-   Cite and link the published notes used in each answer; clearly say
+    when no matching published notes exist.
+-   Keep the assistant open without requiring student sign-in, and show a
+    clear privacy notice explaining that chat messages and matched note
+    excerpts are sent to the configured AI provider (`EXPLABS_API_KEY`).
+
 ## 7. Content model
 
 Each resource should store the following fields where applicable:
@@ -380,6 +413,10 @@ the future without requiring a redesign.
 -   Protect administrator access with authentication.
 -   Never expose admin credentials or private configuration in frontend
     code.
+-   Use Supabase Auth for optional student sessions, but do not use
+    client-side session state as authorization for protected operations.
+-   Keep the Google OAuth client secret in Supabase provider settings;
+    never place it in frontend code or public environment variables.
 -   Validate uploaded file types and sizes.
 -   Restrict file uploads to authorized administrators.
 -   Use HTTPS in production.
@@ -407,6 +444,8 @@ The first release should be useful but intentionally small.
 -   Past-paper section with grade, subject, and year labels
 -   Basic search and filters
 -   Admin workflow for adding and updating resources
+-   Optional email/password and Google student authentication without
+    gating public resources
 -   Mobile-responsive layout
 -   About and contact/report-issue pages
 
@@ -421,7 +460,7 @@ The first release should be useful but intentionally small.
 
 ### Later releases
 
--   Student accounts
+-   Student dashboard/profile and personalized account features
 -   Bookmarks and saved resources
 -   Personal study lists
 -   Quizzes and chapter-wise practice
@@ -447,14 +486,16 @@ architecture is:
     managed database if dynamic content is required.
 -   **File storage:** Supabase Storage or a suitable object-storage
     provider for PDFs.
--   **Authentication:** Admin-only authentication for the MVP.
+-   **Authentication:** Supabase Auth for optional student
+    email/password and Google sign-in; keep admin authorization separate.
 -   **Hosting:** A platform that supports the selected frontend
     framework.
 -   **Analytics:** Privacy-conscious basic analytics.
 
 A simpler static-site approach with a lightweight CMS can also work if
-the first version has limited content and no student accounts. Avoid
-adding a complex backend before the content workflow requires it.
+the first version has limited content and no student-specific features
+beyond optional sign-in. Avoid adding a complex backend before the
+content workflow requires it.
 
 ## 13. Content quality rules
 
@@ -513,23 +554,21 @@ useful empty state. 7. An administrator can add, edit, publish,
 unpublish, and remove resources. 8. The website is usable on common
 mobile and desktop screen sizes. 9. Published resources have accurate
 academic labels and source information where available. 10. Broken links
-and failed file loads are handled with clear messages.
+and failed file loads are handled with clear messages. 11. Students can
+optionally register and sign in with email/password or Google, while
+signed-out visitors retain access to public resources. 12. Users can
+sign out, and authentication failures are shown clearly.
 
 ## 16. Open decisions to confirm
 
-These decisions should be confirmed before detailed implementation:
+The following items still need confirmation or practical validation:
 
 1.  **Brand:** Is "eNotes Nepal" the final name or only a working name?
-2.  **Curriculum:** Is the initial content strictly NEB Grade 11 and 12?
-3.  **Language:** English only, Nepali only, or both?
-4.  **Access:** Should all notes and PDFs be free without login?
-5.  **Content format:** Will the site host PDFs, display written notes
-    as web pages, or support both?
-6.  **Content creation:** Will the owner upload original notes, collect
+2.  **Curriculum details:** Which exact chapter lists and sources should
+    be treated as authoritative?
+3.  **Content creation:** Will the owner upload original notes, collect
     permitted resources, or accept teacher contributions?
-7.  **Technology:** Is there an existing website or codebase that this
-    PRD must fit?
-8.  **Monetization:** Should the first release remain ad-free, or is a
+4.  **Monetization:** Should the first release remain ad-free, or is a
     future revenue model planned?
 
 ------------------------------------------------------------------------
@@ -538,7 +577,7 @@ These decisions should be confirmed before detailed implementation:
 
 Launch with a focused, high-quality library rather than a large
 collection of unverified files. Prioritize accurate organization,
-working PDFs, clear sources, and a smooth mobile experience. Once
-students can reliably find and use the materials, add accounts,
-bookmarks, quizzes, and other interactive features based on actual user
-needs.
+working PDFs, clear sources, and a smooth mobile experience. Optional
+student authentication is available, but dashboards, bookmarks,
+quizzes, and other personalized features should be added only when
+actual user needs justify them.

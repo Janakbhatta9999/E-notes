@@ -24,6 +24,11 @@ from public.curriculum_review_items
 where subject_id in (select id from scope_subjects)
   and verification_status = 'verified'
 union all
+select 'Rejected candidates', count(*)
+from public.curriculum_review_items
+where subject_id in (select id from scope_subjects)
+  and verification_status = 'rejected'
+union all
 select 'Verified active units', count(*)
 from public.units
 where subject_id in (select id from scope_subjects)

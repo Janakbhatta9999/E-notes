@@ -26,6 +26,25 @@ export const metadata: Metadata = {
   keywords: ['NEB', 'Nepal', 'Grade 11', 'Grade 12', 'Science', 'Management', 'notes', 'past papers'],
 }
 
+const themeInitScript = `
+(function() {
+  try {
+    var theme = localStorage.getItem('enotes-theme');
+    var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    var isDark = theme === 'dark' || ((theme === 'system' || !theme) && false);
+    if (theme === 'dark' || (theme === 'system' && prefersDark)) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+    var textSize = localStorage.getItem('enotes-text-size');
+    if (textSize === 'large') {
+      document.documentElement.setAttribute('data-text-size', 'large');
+    }
+  } catch (e) {}
+})();
+`;
+
 export default function RootLayout({
   children,
 }: {
@@ -38,6 +57,9 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${inter.variable} ${notoDevanagari.variable}`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
       <body className="flex flex-col min-h-screen">
         {children}
       </body>
