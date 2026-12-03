@@ -1,4 +1,5 @@
 import { requireAdminApi } from "@/lib/auth/admin";
+import type { ChapterRow } from "@/lib/supabase/database.types";
 import { slugify } from "@/lib/validation/resource";
 
 export async function POST(request: Request) {
@@ -68,14 +69,23 @@ export async function PATCH(request: Request) {
   const body = typeof payload === "object" && payload !== null ? (payload as Record<string, unknown>) : {};
   const id = typeof body.id === "string" ? body.id.trim() : "";
   const isActive = typeof body.is_active === "boolean" ? body.is_active : null;
+  const verificationStatus =
+    typeof body.verification_status === "string"
+      ? (body.verification_status as ChapterRow["verification_status"])
+      : null;
 
   if (!id || isActive === null) {
     return Response.json({ error: "Chapter id and is_active boolean are required." }, { status: 400 });
   }
 
+  const update: Partial<ChapterRow> = { is_active: isActive };
+  if (verificationStatus) {
+    update.verification_status = verificationStatus;
+  }
+
   const { error } = await auth.supabase
     .from("chapters")
-    .update({ is_active: isActive })
+    .update(update)
     .eq("id", id);
 
   if (error) {

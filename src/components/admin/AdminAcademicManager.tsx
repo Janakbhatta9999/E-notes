@@ -147,6 +147,26 @@ export function AdminAcademicManager({
     }
   }
 
+  async function verifyChapter(chapter: ChapterRow, status: ChapterRow["verification_status"]) {
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/admin/chapters", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: chapter.id, is_active: chapter.is_active, verification_status: status }),
+      });
+      if (!response.ok) {
+        const data = (await response.json().catch(() => null)) as { error?: string } | null;
+        setError(data?.error || "Could not verify chapter.");
+        return;
+      }
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-10">
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
@@ -312,14 +332,28 @@ export function AdminAcademicManager({
                   </span>
                   <span className="ml-2 text-xs text-muted">({chapter.verification_status})</span>
                 </div>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => toggleChapter(chapter)}
-                  className="rounded border border-border px-2.5 py-1 text-xs font-semibold hover:bg-page-bg"
-                >
-                  {chapter.is_active ? "Deactivate" : "Activate"}
-                </button>
+                <div className="flex items-center gap-2">
+                  <select
+                    value={chapter.verification_status}
+                    onChange={(event) =>
+                      verifyChapter(chapter, event.target.value as ChapterRow["verification_status"])
+                    }
+                    disabled={busy}
+                    className="h-9 rounded-lg border border-border bg-white px-2.5 text-xs font-semibold text-brand-dark disabled:opacity-50"
+                  >
+                    <option value="legacy_unverified">Unverified</option>
+                    <option value="pending_verification">Pending</option>
+                    <option value="verified">Verified</option>
+                  </select>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => toggleChapter(chapter)}
+                    className="rounded border border-border px-2.5 py-1 text-xs font-semibold hover:bg-page-bg"
+                  >
+                    {chapter.is_active ? "Deactivate" : "Activate"}
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
