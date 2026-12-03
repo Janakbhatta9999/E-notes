@@ -67,15 +67,17 @@ export async function PATCH(request: Request) {
   }
 
   const body = typeof payload === "object" && payload !== null ? (payload as Record<string, unknown>) : {};
-  const id = typeof body.id === "string" ? body.id.trim() : "";
+  const ids = Array.isArray(body.ids)
+    ? body.ids.filter((v): v is string => typeof v === "string").map((v) => v.trim()).filter(Boolean)
+    : (typeof body.id === "string" ? [body.id.trim()] : []);
   const isActive = typeof body.is_active === "boolean" ? body.is_active : null;
   const verificationStatus =
     typeof body.verification_status === "string"
       ? (body.verification_status as ChapterRow["verification_status"])
       : null;
 
-  if (!id || isActive === null) {
-    return Response.json({ error: "Chapter id and is_active boolean are required." }, { status: 400 });
+  if (ids.length === 0 || isActive === null) {
+    return Response.json({ error: "Chapter id(s) and is_active boolean are required." }, { status: 400 });
   }
 
   const update: Partial<ChapterRow> = { is_active: isActive };
@@ -86,7 +88,7 @@ export async function PATCH(request: Request) {
   const { error } = await auth.supabase
     .from("chapters")
     .update(update)
-    .eq("id", id);
+    .in("id", ids);
 
   if (error) {
     return Response.json({ error: error.message }, { status: 400 });

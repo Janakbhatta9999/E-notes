@@ -134,7 +134,7 @@ export function AdminAcademicManager({
       const response = await fetch("/api/admin/chapters", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: chapter.id, is_active: !chapter.is_active }),
+        body: JSON.stringify({ ids: [chapter.id], is_active: !chapter.is_active }),
       });
       if (!response.ok) {
         const data = (await response.json().catch(() => null)) as { error?: string } | null;
@@ -154,11 +154,35 @@ export function AdminAcademicManager({
       const response = await fetch("/api/admin/chapters", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: chapter.id, is_active: chapter.is_active, verification_status: status }),
+        body: JSON.stringify({ ids: [chapter.id], is_active: chapter.is_active, verification_status: status }),
       });
       if (!response.ok) {
         const data = (await response.json().catch(() => null)) as { error?: string } | null;
         setError(data?.error || "Could not verify chapter.");
+        return;
+      }
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verifyAllChapters(status: ChapterRow["verification_status"]) {
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/admin/chapters", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ids: visibleChapters.map((c) => c.id),
+          is_active: true,
+          verification_status: status,
+        }),
+      });
+      if (!response.ok) {
+        const data = (await response.json().catch(() => null)) as { error?: string } | null;
+        setError(data?.error || "Could not verify chapters.");
         return;
       }
       router.refresh();
@@ -323,7 +347,26 @@ export function AdminAcademicManager({
         {visibleChapters.length === 0 ? (
           <p className="mt-5 text-sm text-muted">No chapters recorded for this subject yet.</p>
         ) : (
-          <ul className="mt-5 divide-y divide-border">
+          <>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => verifyAllChapters("verified")}
+                disabled={busy}
+                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+              >
+                Verify All Chapters
+              </button>
+              <button
+                type="button"
+                onClick={() => verifyAllChapters("pending_verification")}
+                disabled={busy}
+                className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-50"
+              >
+                Mark All Pending
+              </button>
+            </div>
+            <ul className="mt-5 divide-y divide-border">
             {visibleChapters.map((chapter) => (
               <li key={chapter.id} className="flex items-center justify-between gap-3 py-3 text-sm">
                 <div>
@@ -357,6 +400,7 @@ export function AdminAcademicManager({
               </li>
             ))}
           </ul>
+          </>
         )}
       </section>
     </div>
