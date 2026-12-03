@@ -1,5 +1,8 @@
 import { requireAdminApi } from "@/lib/auth/admin";
 import type { IssueReportRow } from "@/lib/supabase/database.types";
+import { createLogger } from "@/lib/logger";
+
+const log = createLogger({ route: 'admin/reports/[id]' });
 
 const allowedStatuses = new Set<IssueReportRow["status"]>([
   "new",
@@ -36,8 +39,10 @@ export async function PATCH(
     .eq("id", id);
 
   if (error) {
+    log.error({ error: error.message, reportId: id, status }, "Failed to update issue report");
     return Response.json({ error: error.message }, { status: 400 });
   }
 
+  log.info({ reportId: id, status }, "Issue report updated");
   return Response.json({ ok: true });
 }

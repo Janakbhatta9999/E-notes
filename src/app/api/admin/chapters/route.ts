@@ -1,6 +1,9 @@
 import { requireAdminApi } from "@/lib/auth/admin";
 import type { ChapterRow } from "@/lib/supabase/database.types";
+import { createLogger } from "@/lib/logger";
 import { slugify } from "@/lib/validation/resource";
+
+const log = createLogger({ route: 'admin/chapters' });
 
 export async function POST(request: Request) {
   const auth = await requireAdminApi();
@@ -49,9 +52,11 @@ export async function POST(request: Request) {
     .single();
 
   if (error) {
+    log.error({ error: error.message, subjectId }, "Failed to create chapter");
     return Response.json({ error: error.message }, { status: 400 });
   }
 
+  log.info({ chapterId: data.id, subjectId }, "Chapter created");
   return Response.json({ ok: true, id: data.id }, { status: 201 });
 }
 
@@ -91,8 +96,10 @@ export async function PATCH(request: Request) {
     .in("id", ids);
 
   if (error) {
+    log.error({ error: error.message, ids, verificationStatus }, "Failed to update chapters");
     return Response.json({ error: error.message }, { status: 400 });
   }
 
+  log.info({ ids, verificationStatus, isActive }, "Chapters updated");
   return Response.json({ ok: true });
 }

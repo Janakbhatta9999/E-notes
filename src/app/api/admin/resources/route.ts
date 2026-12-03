@@ -2,6 +2,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireAdminApi } from "@/lib/auth/admin";
 import { validateResourcePayload } from "@/lib/validation/resource";
 import type { Database } from "@/lib/supabase/database.types";
+import { createLogger } from "@/lib/logger";
+
+const log = createLogger({ route: 'admin/resources' });
 
 export async function syncStorageBucketForStatus(
   supabase: SupabaseClient<Database>,
@@ -91,8 +94,10 @@ export async function POST(request: Request) {
     .single();
 
   if (error) {
+    log.error({ error: error.message, status: validated.data.status }, "Failed to create resource");
     return Response.json({ error: error.message }, { status: 400 });
   }
 
+  log.info({ resourceId: data.id, slug: data.slug, status: validated.data.status }, "Resource created");
   return Response.json({ ok: true, id: data.id, slug: data.slug }, { status: 201 });
 }

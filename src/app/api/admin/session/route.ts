@@ -1,6 +1,9 @@
 import { cookies } from "next/headers";
 import { adminTokenCookieName, verifyAdminAccessToken } from "@/lib/auth/admin";
 import { createPublicSupabaseClient } from "@/lib/supabase/server";
+import { createLogger } from "@/lib/logger";
+
+const log = createLogger({ route: 'admin/session' });
 
 export async function POST(request: Request) {
   const supabase = createPublicSupabaseClient();
@@ -29,11 +32,13 @@ export async function POST(request: Request) {
 
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error || !data.session?.access_token) {
+    log.warn({ email }, "Admin sign-in failed");
     return Response.json({ error: error?.message || "Invalid email or password." }, { status: 401 });
   }
 
   const adminSession = await verifyAdminAccessToken(data.session.access_token);
   if (!adminSession) {
+    log.warn({ email }, "Admin sign-in: not an administrator");
     return Response.json(
       { error: "This account does not have administrator access (missing row in admin_profiles)." },
       { status: 403 },
@@ -49,11 +54,13 @@ export async function POST(request: Request) {
     maxAge: data.session.expires_in ?? 3600,
   });
 
+  log.info({ email }, "Admin signed in");
   return Response.json({ ok: true, email: adminSession.email });
 }
 
 export async function DELETE() {
   const cookieStore = await cookies();
   cookieStore.delete(adminTokenCookieName);
+  log.info({ action: "admin_sign_out" }, "Admin signed out");
   return Response.json({ ok: true });
 }
