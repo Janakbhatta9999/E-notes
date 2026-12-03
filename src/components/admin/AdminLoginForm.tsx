@@ -84,7 +84,7 @@ export function AdminLoginForm() {
       <button
         type="submit"
         disabled={pending}
-        className="h-12 w-full rounded-lg bg-science text-sm font-bold text-white transition-colors hover:bg-science-dark disabled:cursor-not-allowed disabled:opacity-50"
+        className="h-12 w-full rounded-lg bg-science text-sm font-bold text-white hover:bg-science-dark dark:bg-science-dark dark:text-black dark:hover:bg-science-light transition-colors disabled:cursor-not-allowed disabled:opacity-50"
       >
         {pending ? "Signing in…" : "Sign in to Admin"}
       </button>

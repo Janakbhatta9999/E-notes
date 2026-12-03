@@ -1,6 +1,9 @@
 import { requireAdminApi } from "@/lib/auth/admin";
 import { syncStorageBucketForStatus } from "@/app/api/admin/resources/route";
 import { validateResourcePayload } from "@/lib/validation/resource";
+import { createLogger } from "@/lib/logger";
+
+const log = createLogger({ route: 'admin/resources/[id]' });
 
 export async function PATCH(
   request: Request,
@@ -55,8 +58,10 @@ export async function PATCH(
       .eq("id", id);
 
     if (error) {
+      log.error({ error: error.message, resourceId: id }, "Failed to update resource status");
       return Response.json({ error: error.message }, { status: 400 });
     }
+    log.info({ resourceId: id, status: nextStatus }, "Resource status updated");
     return Response.json({ ok: true });
   }
 
@@ -85,9 +90,11 @@ export async function PATCH(
     .eq("id", id);
 
   if (error) {
+    log.error({ error: error.message, resourceId: id }, "Failed to update resource");
     return Response.json({ error: error.message }, { status: 400 });
   }
 
+  log.info({ resourceId: id }, "Resource updated");
   return Response.json({ ok: true, id });
 }
 
@@ -107,6 +114,7 @@ export async function DELETE(
 
   const { error } = await auth.supabase.from("resources").delete().eq("id", id);
   if (error) {
+    log.error({ error: error.message, resourceId: id }, "Failed to delete resource");
     return Response.json({ error: error.message }, { status: 400 });
   }
 
@@ -115,5 +123,6 @@ export async function DELETE(
     await auth.supabase.storage.from("published-resources").remove([existing.storage_path]);
   }
 
+  log.info({ resourceId: id }, "Resource deleted");
   return Response.json({ ok: true });
 }

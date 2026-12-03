@@ -146,6 +146,22 @@ export type AdminProfileRow = {
   created_at: string;
 };
 
+export type SearchResourcesResult = {
+  id: string;
+  title: string;
+  slug: string;
+  description: string | null;
+  content: string | null;
+  language: "en" | "ne";
+  resource_type: string;
+  format: string;
+  stream_id: string | null;
+  grade_id: string | null;
+  subject_id: string | null;
+  chapter_id: string | null;
+  rank: number;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -162,7 +178,12 @@ export type Database = {
       admin_profiles: Table<AdminProfileRow>;
     };
     Views: Record<string, never>;
-    Functions: Record<string, never>;
+    Functions: {
+      search_resources: {
+        Args: { search_query: string; max_results?: number; min_rank?: number };
+        Returns: SearchResourcesResult[];
+      };
+    };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
   };

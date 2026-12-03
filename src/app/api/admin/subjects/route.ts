@@ -1,5 +1,8 @@
 import { requireAdminApi } from "@/lib/auth/admin";
 import { slugify } from "@/lib/validation/resource";
+import { createLogger } from "@/lib/logger";
+
+const log = createLogger({ route: 'admin/subjects' });
 
 export async function POST(request: Request) {
   const auth = await requireAdminApi();
@@ -39,9 +42,11 @@ export async function POST(request: Request) {
     .single();
 
   if (error) {
+    log.error({ error: error.message }, "Failed to create subject");
     return Response.json({ error: error.message }, { status: 400 });
   }
 
+  log.info({ subjectId: data.id }, "Subject created");
   return Response.json({ ok: true, id: data.id }, { status: 201 });
 }
 
@@ -70,8 +75,10 @@ export async function PATCH(request: Request) {
     .eq("id", id);
 
   if (error) {
+    log.error({ error: error.message, subjectId: id }, "Failed to update subject");
     return Response.json({ error: error.message }, { status: 400 });
   }
 
+  log.info({ subjectId: id, isActive }, "Subject updated");
   return Response.json({ ok: true });
 }

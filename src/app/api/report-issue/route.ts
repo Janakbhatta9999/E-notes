@@ -1,5 +1,8 @@
 import { createPublicSupabaseClient } from "@/lib/supabase/server";
+import { createLogger } from "@/lib/logger";
 import type { IssueReportRow } from "@/lib/supabase/database.types";
+
+const log = createLogger({ route: 'report-issue' });
 
 const allowedIssueTypes = new Set<IssueReportRow["issue_type"]>([
   "broken_file",
@@ -126,7 +129,7 @@ export async function POST(request: Request) {
   });
 
   if (error) {
-    console.error("Failed to store issue report:", error.message);
+    log.error({ error: error.message }, "Failed to store issue report");
     return Response.json({ error: "Could not save your report right now. Please try again later." }, { status: 502 });
   }
 

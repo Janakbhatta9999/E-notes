@@ -189,7 +189,7 @@ export function AuthPanel({ locale }: { locale: Locale }) {
         <button
           type="submit"
           disabled={unavailable || pending}
-          className="w-full rounded-lg bg-science px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-science-dark disabled:cursor-not-allowed disabled:opacity-50"
+          className="w-full rounded-lg bg-science px-4 py-3 text-sm font-bold text-white hover:bg-science-dark dark:bg-science-dark dark:text-black dark:hover:bg-science-light transition-colors disabled:cursor-not-allowed disabled:opacity-50"
         >
           {pending ? t.authWorking : mode === "sign-in" ? t.signIn : t.signUp}
         </button>
@@ -200,7 +200,7 @@ export function AuthPanel({ locale }: { locale: Locale }) {
         <button
           type="button"
           onClick={() => changeMode(mode === "sign-in" ? "sign-up" : "sign-in")}
-          className="font-bold text-science hover:text-science-dark"
+          className="font-bold text-science hover:text-science-dark dark:text-science-dark dark:hover:text-science-light"
         >
           {mode === "sign-in" ? t.signUp : t.signIn}
         </button>

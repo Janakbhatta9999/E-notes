@@ -12,9 +12,9 @@ Counts below describe the expected state after applying all migrations in filena
 | Grades 11 and 12 | 0 new; 2 already present | Existing records retained |
 | Grade/stream-specific subjects | 18 after Computer Science is added | Catalogue entries; existing matches are skipped |
 | User-supplied topic candidates | 589 | 144 verified; 10 remain pending; 435 rejected as non-headings |
-| Verified units from official sources | 83 | 22 Chemistry/Mathematics units plus 61 Physics, Biology, Computer Science, and Business Studies units |
-| Verified chapters from official sources | 122 | 79 Chemistry/Mathematics chapters plus 43 Physics chapters |
-| Curriculum sources | 5 | Four official CDC PDFs verified; supplied Physics URL remains unavailable |
+| Verified units from official sources | 115 | Existing 83 Science/Business Studies units plus 32 Management units |
+| Verified chapters from official sources | 231 | Existing 122 chapters plus 109 Management chapters |
+| Curriculum sources | 7 | CDC sources include the three subject-specific Management curricula; the supplied Physics URL remains unavailable |
 
 The initial read-only database check found 2 streams, 2 grades, 0 subjects, 0 chapters, and 0 resources. The initial seed added 151 candidates. Follow-up migrations replaced only the 23 original pending Grade 11 Physics candidates with 26 and the 17 original pending Grade 12 Physics candidates with 25. Later expansions brought the catalogue to 589 total candidates. The CDC verification migration records source evidence, promotes directly supported headings, and leaves genuine unresolved title mismatches pending. Lower-level syllabus details and unsupported proposed headings are rejected as candidates rather than kept in the public pending queue.
 
@@ -48,18 +48,20 @@ Verification uses each subject's CDC Scope and Sequence, not mere appearance els
 
 The 38 Chemistry candidate headings were reclassified from unit candidates to chapter candidates and linked to their already-imported official chapters. The 12 Mathematics topic groups were verified as official units. Biology has 19 verified unit headings; its detailed syllabus content is retained in candidate review but rejected from chapter-candidate status. Computer Science has 14 verified units; its detailed subdivisions are rejected from chapter-candidate status. The 18 Business Studies titles are CDC “Content Area” headings, so they were reclassified as units; no Business Studies chapter titles were promoted.
 
-Accountancy, Economics, and Business Mathematics are rejected as unsupported chapter candidates because the detailed titles were not established from the accessible official sources. Lower-level syllabus elaborations are also rejected when the source places them under a broader content area rather than identifying them as chapters.
+The original generic Accountancy, Economics, and Business Mathematics candidates remain rejected because those proposed titles were not established by their sources. The new verified Management catalogue uses the subject-specific CDC scope-and-sequence headings instead. Lower-level syllabus elaborations are not promoted as standalone chapters.
 
 ## Management public catalogue
 
-Management subjects are retained in the public catalogue. Unsupported Accountancy, Economics, and Business Mathematics chapter/topic candidates are marked rejected and are hidden from the public provisional review list until a subject-specific official CDC scope and sequence establishes the headings.
+Management subjects are retained in the public catalogue. The old unsupported Accountancy, Economics, and Business Mathematics candidates remain rejected and hidden from the provisional list; their verified unit and chapter rows are seeded separately from subject-specific CDC scope-and-sequence sources.
 
-The remaining-candidates migration records the official CDC source used for each review. The reduction migration then removes unsupported or lower-level entries from pending status without deleting them:
+The remaining-candidates migration records the official CDC source used for each review. The reduction migration removes unsupported or lower-level entries from pending status without deleting them. Migration [`20261201180000_verify_management_curriculum.sql`](../supabase/migrations/20261201180000_verify_management_curriculum.sql) then adds verified subject-specific headings:
 
 - Chemistry detailed topics are reviewed against Part 4 and rejected from chapter-candidate status.
 - Biology and Computer Science detailed subdivisions are reviewed against Part 3 and rejected from chapter-candidate status.
 - Unsupported Physics wording remains pending against Part 2.
-- Accountancy, Economics, and Business Mathematics are rejected because the accessible Part 6 document confirms subject codes but does not provide the subject-specific Scope and Sequence needed to verify chapter titles.
+- Accountancy units and chapters are verified against Part 1, CDC Digital Library record 9694, pages 56-74.
+- Economics units and chapters are verified against Part 3, CDC Digital Library record 9721, pages 66-81.
+- Business Mathematics units and chapters are verified against Part 4, CDC Digital Library record 9740, pages 55-61.
 
 ## Chemistry syllabus expansion
 
@@ -116,14 +118,23 @@ Migration [`20261128190000_import_verified_cdc_curriculum.sql`](../supabase/migr
 | Science | 12 | Computer Science | 7 | 0 |
 | Management | 11 | Business Studies | 8 | 0 |
 | Management | 12 | Business Studies | 10 | 0 |
-| **Total** |  |  | **83** | **122** |
+| Management | 11 | Accountancy | 4 | 10 |
+| Management | 12 | Accountancy | 4 | 13 |
+| Management | 11 | Economics | 6 | 21 |
+| Management | 12 | Economics | 6 | 26 |
+| Management | 11 | Business Mathematics | 6 | 22 |
+| Management | 12 | Business Mathematics | 6 | 17 |
+| **Total** |  |  | **115** | **231** |
 
 - [CDC Part 2 page](https://moecdc.gov.np/content/159/) ([PDF](https://giwmscdnone.gov.np/media/pdf_upload/Secondary%20Education%20Curriculum%2C2076%20Grade%2011-12%20Part%202%20(Optional%20Subject)_25lxbj8.pdf)): Physics curriculum 2076, subject codes Phy.101/Phy.102, section 4 “Scope and Sequence of Contents”.
 - [CDC Part 3 page](https://moecdc.gov.np/content/158/) ([PDF](https://giwmscdnone.gov.np/media/pdf_upload/Secondary%20Education%20Curriculum%2C2076%20Grade%2011-12%20Part%203%20(Optional%20Subject)_va9njcf.pdf)): Biology, Business Studies, and Computer Science headings checked in each subject's section 4, “Scope and Sequence of Contents”.
 - [CDC Part 4 page](https://moecdc.gov.np/content/157/secondary-education-curriculum-2076-grade-11-12-part-4/) ([PDF](https://giwmscdnone.gov.np/media/pdf_upload/Secondary%20Education%20Curriculum%2C2076%20Grade%2011-12%20Part%204%20(Optional%20Subject)_Eng._8zwvgdp.pdf)): Chemistry curriculum 2076, subject codes Che.301/Che.302, section 4 “Scope and Sequence of Contents (Theory)”.
 - [CDC Part 5 page](https://moecdc.gov.np/content/156/) ([PDF](https://giwmscdnone.gov.np/media/pdf_upload/Secondary%20Education%20Curriculum%2C%202076%20Grade%2011-12%20Part%205%20(Optional%20Subject)_txyddsj.pdf)): Mathematics curriculum 2078, subject codes MTH.401/MTH.402, section 4 “Scope and Sequence of Contents”. Decimal section numbering is retained in chapter titles. The curriculum labels the final area “Computational Methods or Mechanics”; both alternatives are listed, with descriptions distinguishing the two branches.
+- [CDC Digital Library, Accountancy record 9694](http://lib.moecdc.gov.np/elibrary/pages/download.php?direct=1&noattach=true&ref=9694&ext=pdf): Part 1, pages 56-74, section 4 “Scope and Sequence of Contents”. English headings in the catalogue are translations of the Nepali source. The source labels the cost reconciliation heading 3.7 in its scope table and 3.6 in the learning-outcome list; the catalogue follows the scope table.
+- [CDC Digital Library, Economics record 9721](http://lib.moecdc.gov.np/elibrary/pages/download.php?direct=1&noattach=true&ref=9721&ext=pdf): Part 3, pages 66-81, section 4 “Scope and Sequence of Contents”. English headings in the catalogue are translations of the Nepali source.
+- [CDC Digital Library, Business Mathematics record 9740](http://lib.moecdc.gov.np/elibrary/pages/download.php?direct=1&noattach=true&ref=9740&ext=pdf): Part 4, pages 55-61, section 4 “Scope and Sequence of Contents”.
 
-Physics groups use the CDC Part 2 content areas as canonical units. Part 3 Biology, Computer Science, and Business Studies rows are promoted only at the official unit/content-area level; they do not imply that detailed topics are chapters. The CDC Part 6 subject index alone does not establish chapter headings, and the official Computer Engineering curriculum is not treated as Computer Science.
+Physics groups use the CDC Part 2 content areas as canonical units. Part 3 Biology, Computer Science, and Business Studies rows are promoted only at the official unit/content-area level; they do not imply that detailed topics are chapters. Management chapter headings are taken from the subject-specific scope-and-sequence sections, not from the Part 6 subject index. The official Computer Engineering curriculum is not treated as Computer Science.
 
 ## Live database report query
 

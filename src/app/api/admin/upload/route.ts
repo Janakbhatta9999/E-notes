@@ -1,5 +1,8 @@
 import { requireAdminApi } from "@/lib/auth/admin";
 import { slugify } from "@/lib/validation/resource";
+import { createLogger } from "@/lib/logger";
+
+const log = createLogger({ route: 'admin/upload' });
 
 const maxPdfSizeBytes = 20 * 1024 * 1024; // 20 MB
 
@@ -45,13 +48,14 @@ export async function POST(request: Request) {
     });
 
   if (uploadError) {
-    console.error("Failed to upload PDF to resource-drafts:", uploadError.message);
+    log.error({ error: uploadError.message, storagePath }, "Failed to upload PDF to resource-drafts");
     return Response.json(
       { error: `Upload failed: ${uploadError.message}` },
       { status: 502 },
     );
   }
 
+  log.info({ storagePath, fileSizeBytes: file.size }, "PDF uploaded successfully");
   return Response.json({
     ok: true,
     storagePath,

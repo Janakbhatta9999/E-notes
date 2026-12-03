@@ -26,6 +26,10 @@ The public app uses only the Supabase publishable key, with RLS enabled. Never u
 
 Migration `20261201140000_add_grade11_physics_sample_note.sql` publishes one original, English Grade 11 Physics note linked to the verified “Physical Quantities” chapter. It is not CDC-authored text; its SI reference and curriculum alignment are identified in the resource.
 
+Migration `20261201160000_add_grade12_physics_past_paper.sql` adds one attributed external link to a third-party hosted Grade 12 Physics paper labelled 2080 (2023). The source describes it as an NEB general-stream paper, but eNotes Nepal has not independently verified it as an official NEB upload and does not host the PDF.
+
+Migration `20261201180000_verify_management_curriculum.sql` adds CDC-verified units and scope-and-sequence chapter headings for Grade 11-12 Accountancy, Economics, and Business Mathematics. Accountancy and Economics headings are English translations of the official Nepali curriculum; the migration has not been applied to the live Supabase database.
+
 If Supabase is not configured, public pages show a setup notice instead of silently substituting sample data. Database query failures are surfaced through the app error state.
 
 ## Authentication

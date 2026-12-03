@@ -224,7 +224,7 @@ export function AuthNav({ locale }: { locale: Locale }) {
                 <Link
                   href={`/${locale}/auth`}
                   onClick={() => setOpen(false)}
-                  className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-lg bg-science px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-science-dark"
+                  className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-lg bg-science px-3 py-2 text-xs font-bold text-white hover:bg-science-dark dark:bg-science-dark dark:text-black dark:hover:bg-science-light transition-colors"
                 >
                   {t.signIn} / {t.signUp}
                 </Link>
