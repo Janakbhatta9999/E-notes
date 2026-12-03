@@ -107,9 +107,19 @@ async function ResourcePageContent({ params }: { params: Promise<{ locale: strin
         </div>
 
         {resource.format === "web" && resource.content ? (
-          <article className="prose prose-slate mt-8 max-w-4xl whitespace-pre-wrap break-words rounded-2xl border border-border bg-white p-6 leading-8 sm:p-10">
-            {resource.content}
-          </article>
+          <>
+            <a
+              href={`data:text/plain;charset=utf-8,${encodeURIComponent(resource.content)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-5 inline-flex h-12 items-center rounded-lg bg-science px-5 text-sm font-bold text-white"
+            >
+              Open as text →
+            </a>
+            <article className="prose prose-slate mt-8 max-w-4xl whitespace-pre-wrap break-words rounded-2xl border border-border bg-white p-6 leading-8 sm:p-10">
+              {resource.content}
+            </article>
+          </>
         ) : fileUrl ? (
           <div className="mt-8">
             {resource.source_url && isHttpUrl(resource.source_url) && (
