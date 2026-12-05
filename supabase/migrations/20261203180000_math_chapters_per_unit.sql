@@ -379,3 +379,4 @@ begin
 
   raise notice 'Mathematics chapters per unit added for Grade 11 and 12.';
 end $$;
+

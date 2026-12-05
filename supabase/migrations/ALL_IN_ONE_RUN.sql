@@ -153,12 +153,12 @@ begin
     join public.streams on streams.id = subjects.stream_id
     join public.grades on grades.id = subjects.grade_id
     where streams.slug = 'science'
-      and grades.number = v_grade.grade_number
+      and grades.number = v_grade
       and subjects.slug = 'mathematics'
       and subjects.curriculum_edition_id is null;
 
     if v_subject_id is null then
-      raise exception 'Grade % Science Mathematics subject not found.', v_grade.grade_number;
+      raise exception 'Grade % Science Mathematics subject not found.', v_grade;
     end if;
 
     update public.curriculum_review_items
@@ -256,12 +256,12 @@ begin
     join public.streams on streams.id = subjects.stream_id
     join public.grades on grades.id = subjects.grade_id
     where streams.slug = 'science'
-      and grades.number = v_grade.grade_number
+      and grades.number = v_grade
       and subjects.slug = 'mathematics'
       and subjects.curriculum_edition_id is null;
 
     if v_subject_id is null then
-      raise exception 'Grade % Science Mathematics subject not found.', v_grade.grade_number;
+      raise exception 'Grade % Science Mathematics subject not found.', v_grade;
     end if;
 
     for v_unit in
@@ -272,7 +272,7 @@ begin
         and u.is_active
       order by u.sort_order
     loop
-      if v_grade.grade_number = 11 then
+      if v_grade = 11 then
         case v_unit.unit_title
           when 'Algebra' then
             for v_chapter in
@@ -1563,6 +1563,8 @@ delete from public.chapters where subject_id = v_subject_id;
 
   raise notice 'Class 12 Mathematics restructured: 9 units, 22 chapters.';
 end $$;
+
+
 
 
 
