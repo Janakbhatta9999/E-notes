@@ -1,4 +1,4 @@
--- ============================================
+
 -- COMPLETE CURRICULUM FIX — All subjects, units, chapters
 -- Run this in Supabase → SQL Editor
 -- ============================================
@@ -2326,7 +2326,7 @@ end $$;
 
 
 -- ============================================
--- English & Nepali (Compulsory) � Classes 11 & 12
+-- English & Nepali (Compulsory) � Classes 11 & 12
 -- ============================================
 
 -- ============================================
