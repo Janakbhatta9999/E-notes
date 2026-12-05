@@ -19,10 +19,23 @@ const notoDevanagari = Noto_Sans_Devanagari({
 export const metadata: Metadata = {
   title: {
     template: `%s | ${siteConfig.name}`,
-    default: `${siteConfig.name} — Free Study Resources for NEB Grade 11 & 12`,
+    default: `Free NEB Grade 11 & 12 Notes, Past Papers | ${siteConfig.name}`,
   },
   description:
     'Free notes, past papers and model questions for Nepal NEB Grade 11 and 12 Science and Management students.',
+  openGraph: {
+    type: "website",
+    siteName: siteConfig.name,
+    title: `Free NEB Grade 11 & 12 Notes, Past Papers | ${siteConfig.name}`,
+    description:
+      'Free notes, past papers and model questions for Nepal NEB Grade 11 and 12 Science and Management students.',
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `Free NEB Grade 11 & 12 Notes, Past Papers | ${siteConfig.name}`,
+    description:
+      'Free notes, past papers and model questions for Nepal NEB Grade 11 and 12 Science and Management students.',
+  },
 }
 
 const themeInitScript = `
