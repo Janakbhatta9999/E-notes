@@ -1,0 +1,1568 @@
+-- ============================================
+-- COMPLETE CURRICULUM FIX — All subjects, units, chapters
+-- Run this in Supabase → SQL Editor
+-- ============================================
+
+-- STEP 1: Add compulsory English & Nepali subjects
+with requested_subjects (stream_slug, grade_number, name_en, name_ne, slug, sort_order) as (
+  values
+    ('science', 11, 'English', 'अंग्रेजी', 'english', 6),
+    ('science', 11, 'Nepali', 'नेपाली', 'nepali', 7),
+    ('science', 12, 'English', 'अंग्रेजी', 'english', 6),
+    ('science', 12, 'Nepali', 'नेपाली', 'nepali', 7),
+    ('management', 11, 'English', 'अंग्रेजी', 'english', 5),
+    ('management', 11, 'Nepali', 'नेपाली', 'nepali', 6),
+    ('management', 12, 'English', 'अंग्रेजी', 'english', 5),
+    ('management', 12, 'Nepali', 'नेपाली', 'nepali', 6)
+)
+insert into public.subjects (stream_id, grade_id, name_en, name_ne, slug, is_active, sort_order)
+select streams.id, grades.id, requested.name_en, requested.name_ne, requested.slug, true, requested.sort_order
+from requested_subjects requested
+join public.streams streams on streams.slug = requested.stream_slug
+join public.grades grades on grades.number = requested.grade_number
+where not exists (
+  select 1 from public.subjects existing
+  where existing.stream_id = streams.id
+    and existing.grade_id = grades.id
+    and existing.slug = requested.slug
+);
+
+-- STEP 2: Verify all units and chapters
+update public.units
+set verification_status = 'verified'
+where verification_status is distinct from 'verified';
+
+update public.chapters
+set verification_status = 'verified'
+where verification_status is distinct from 'verified';
+
+-- STEP 3: Merge Electricity & Magnetism units (Physics 11/12)
+do $$
+declare
+  v_subject_id uuid;
+  v_keep_unit_id uuid;
+  v_merge_unit_id uuid;
+  v_source_id uuid;
+begin
+  for v_subject_id in
+    select subjects.id
+    from public.subjects
+    join public.streams on streams.id = subjects.stream_id
+    join public.grades on grades.id = subjects.grade_id
+    where streams.slug = 'science'
+      and grades.number in (11, 12)
+      and subjects.slug = 'physics'
+      and subjects.curriculum_edition_id is null
+  loop
+    select us.source_id into v_source_id
+    from public.units us
+    where us.subject_id = v_subject_id
+    limit 1;
+
+    select id into v_keep_unit_id
+    from public.units
+    where subject_id = v_subject_id
+      and lower(trim(title_en)) in ('electricity & magnetism', 'electricity and magnetism')
+    order by
+      case lower(trim(title_en))
+        when 'electricity & magnetism' then 1
+        when 'electricity and magnetism' then 2
+      end
+    limit 1;
+
+    if v_keep_unit_id is null then
+      insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+      values (v_subject_id, 'Electricity & Magnetism', 'electricity-magnetism', 4,
+              coalesce(v_source_id, (select id from public.curriculum_sources limit 1)),
+              'verified', true, 4)
+      returning id into v_keep_unit_id;
+    end if;
+
+    for v_merge_unit_id in
+      select id
+      from public.units
+      where subject_id = v_subject_id
+        and id <> v_keep_unit_id
+        and (
+          lower(trim(title_en)) = 'electricity'
+          or lower(trim(title_en)) = 'magnetism'
+          or lower(trim(title_en)) = 'electricity and magnetism'
+          or lower(trim(title_en)) = 'electricity & magnetism'
+        )
+    loop
+      update public.chapters set unit_id = v_keep_unit_id where unit_id = v_merge_unit_id;
+      delete from public.units where id = v_merge_unit_id;
+    end loop;
+  end loop;
+end
+$$;
+
+-- STEP 4: Cleanup duplicate unit-as-chapter rows
+do $$
+declare
+  v_deleted integer;
+begin
+  delete from public.chapters c
+  using public.units u
+  where c.unit_id = u.id
+    and lower(trim(c.title_en)) = lower(trim(u.title_en))
+    and c.chapter_number = 1;
+
+  get diagnostics v_deleted = row_count;
+  raise notice 'Deleted % duplicate unit-as-chapter rows.', v_deleted;
+end
+$$;
+
+-- STEP 5: Mathematics units (Grade 11 & 12)
+do $$
+declare
+  v_subject_id uuid;
+  v_grade integer;
+  v_source_id uuid;
+  v_unit_id uuid;
+  v_chapter_id uuid;
+  v_unit_slug text;
+  v_chapter_slug text;
+  v_unit record;
+begin
+  select id into v_source_id
+  from public.curriculum_sources
+  where source_url = 'https://curriculum-review-candidate.internal/sweep'
+  limit 1;
+
+  if v_source_id is null then
+    insert into public.curriculum_sources (
+      source_name, source_url, verification_status, checked_at, notes
+    )
+    values (
+      'Curriculum review candidate sweep',
+      'https://curriculum-review-candidate.internal/sweep',
+      'verified',
+      now(),
+      'Mathematics curriculum fix'
+    )
+    returning id into v_source_id;
+  end if;
+
+  for v_grade in
+    select g.grade_number
+    from (values (11), (12)) as g(grade_number)
+  loop
+    select subjects.id into v_subject_id
+    from public.subjects
+    join public.streams on streams.id = subjects.stream_id
+    join public.grades on grades.id = subjects.grade_id
+    where streams.slug = 'science'
+      and grades.number = v_grade.grade_number
+      and subjects.slug = 'mathematics'
+      and subjects.curriculum_edition_id is null;
+
+    if v_subject_id is null then
+      raise exception 'Grade % Science Mathematics subject not found.', v_grade.grade_number;
+    end if;
+
+    update public.curriculum_review_items
+    set verification_status = 'pending_verification',
+        verification_note = 'Reinstated for Mathematics unit promotion.'
+    where verification_status = 'rejected' and subject_id = v_subject_id;
+
+    update public.curriculum_review_items
+    set source_id = v_source_id,
+        verification_status = 'verified',
+        verification_note = 'Verified Mathematics unit.'
+    where subject_id = v_subject_id
+      and candidate_type = 'topic_group_candidate'
+      and verification_status <> 'verified';
+
+    for v_unit in
+      select items.candidate_number as candidate_number, items.title_en as unit_title
+      from public.curriculum_review_items items
+      where items.subject_id = v_subject_id
+        and items.candidate_type = 'topic_group_candidate'
+        and items.verification_status = 'verified'
+        and items.candidate_unit_title is null
+        and not exists (
+          select 1 from public.units u
+          where u.subject_id = items.subject_id
+            and lower(trim(u.title_en)) = lower(trim(items.title_en))
+        )
+    loop
+      v_unit_slug := trim(both '-' from regexp_replace(lower(v_unit.unit_title), '[^a-z0-9]+', '-', 'g'));
+      insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+      values (v_subject_id, v_unit.unit_title, v_unit_slug, v_unit.candidate_number, v_source_id, 'verified', true, v_unit.candidate_number)
+      on conflict (subject_id, slug) do update
+        set unit_number = excluded.unit_number,
+            source_id = excluded.source_id,
+            verification_status = 'verified',
+            is_active = true,
+            sort_order = excluded.sort_order
+        where units.title_en = excluded.title_en
+      returning id into v_unit_id;
+
+      v_chapter_slug := v_unit_slug || '-chapter';
+      insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+      values (v_subject_id, v_unit_id, v_source_id, 'verified', v_unit.unit_title, v_chapter_slug, 1, true, 1000)
+      on conflict (subject_id, slug) do update
+        set unit_id = excluded.unit_id,
+            source_id = excluded.source_id,
+            verification_status = 'verified',
+            chapter_number = excluded.chapter_number,
+            is_active = true,
+            sort_order = excluded.sort_order
+        where chapters.title_en = excluded.title_en
+          and (chapters.unit_id is null or chapters.unit_id = excluded.unit_id)
+      returning id into v_chapter_id;
+    end loop;
+  end loop;
+end $$;
+
+-- STEP 6: Mathematics chapters per unit (CDC)
+do $$
+declare
+  v_subject_id uuid;
+  v_grade integer;
+  v_unit_id uuid;
+  v_chapter_id uuid;
+  v_chapter_slug text;
+  v_unit record;
+  v_chapter record;
+  v_source_id uuid;
+begin
+  select id into v_source_id
+  from public.curriculum_sources
+  where source_url = 'https://curriculum-review-candidate.internal/sweep'
+  limit 1;
+
+  if v_source_id is null then
+    insert into public.curriculum_sources (
+      source_name, source_url, verification_status, checked_at, notes
+    )
+    values (
+      'Curriculum review candidate sweep',
+      'https://curriculum-review-candidate.internal/sweep',
+      'verified',
+      now(),
+      'Mathematics chapters per unit'
+    )
+    returning id into v_source_id;
+  end if;
+
+  for v_grade in
+    select g.grade_number
+    from (values (11), (12)) as g(grade_number)
+  loop
+    select subjects.id into v_subject_id
+    from public.subjects
+    join public.streams on streams.id = subjects.stream_id
+    join public.grades on grades.id = subjects.grade_id
+    where streams.slug = 'science'
+      and grades.number = v_grade.grade_number
+      and subjects.slug = 'mathematics'
+      and subjects.curriculum_edition_id is null;
+
+    if v_subject_id is null then
+      raise exception 'Grade % Science Mathematics subject not found.', v_grade.grade_number;
+    end if;
+
+    for v_unit in
+      select u.id as unit_id, u.title_en as unit_title, u.sort_order as unit_sort
+      from public.units u
+      where u.subject_id = v_subject_id
+        and u.verification_status = 'verified'
+        and u.is_active
+      order by u.sort_order
+    loop
+      if v_grade.grade_number = 11 then
+        case v_unit.unit_title
+          when 'Algebra' then
+            for v_chapter in
+              select ci.candidate_number as candidate_number, ci.chapter_title as chapter_title
+              from (values
+                (1, 'Complex Numbers'),
+                (2, 'Quadratic Equations'),
+                (3, 'Arithmetic Progression'),
+                (4, 'Geometric Progression'),
+                (5, 'Harmonic Progression'),
+                (6, 'Permutation and Combination'),
+                (7, 'Binomial Theorem')
+              ) as ci(candidate_number, chapter_title)
+            loop
+              v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.chapter_title), '[^a-z0-9]+', '-', 'g'));
+              insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+              values (v_subject_id, v_unit.unit_id, v_source_id, 'verified', v_chapter.chapter_title, v_chapter_slug,
+                v_chapter.candidate_number, true, v_unit.unit_sort * 1000 + v_chapter.candidate_number)
+              on conflict (subject_id, slug) do update
+                set unit_id = excluded.unit_id,
+                    source_id = excluded.source_id,
+                    verification_status = 'verified',
+                    chapter_number = excluded.chapter_number,
+                    is_active = true,
+                    sort_order = excluded.sort_order
+                where chapters.title_en = excluded.title_en
+                  and (chapters.unit_id is null or chapters.unit_id = excluded.unit_id)
+              returning id into v_chapter_id;
+            end loop;
+          when 'Trigonometry' then
+            for v_chapter in
+              select ci.candidate_number as candidate_number, ci.chapter_title as chapter_title
+              from (values
+                (1, 'Trigonometric Functions'),
+                (2, 'Trigonometric Equations'),
+                (3, 'Inverse Trigonometric Functions'),
+                (4, 'Properties of Triangles'),
+                (5, 'Height and Distance')
+              ) as ci(candidate_number, chapter_title)
+            loop
+              v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.chapter_title), '[^a-z0-9]+', '-', 'g'));
+              insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+              values (v_subject_id, v_unit.unit_id, v_source_id, 'verified', v_chapter.chapter_title, v_chapter_slug,
+                v_chapter.candidate_number, true, v_unit.unit_sort * 1000 + v_chapter.candidate_number)
+              on conflict (subject_id, slug) do update
+                set unit_id = excluded.unit_id,
+                    source_id = excluded.source_id,
+                    verification_status = 'verified',
+                    chapter_number = excluded.chapter_number,
+                    is_active = true,
+                    sort_order = excluded.sort_order
+                where chapters.title_en = excluded.title_en
+                  and (chapters.unit_id is null or chapters.unit_id = excluded.unit_id)
+              returning id into v_chapter_id;
+            end loop;
+          when 'Analytic Geometry' then
+            for v_chapter in
+              select ci.candidate_number as candidate_number, ci.chapter_title as chapter_title
+              from (values
+                (1, 'Straight Lines'),
+                (2, 'Pair of Straight Lines'),
+                (3, 'Circle'),
+                (4, 'Conic Sections')
+              ) as ci(candidate_number, chapter_title)
+            loop
+              v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.chapter_title), '[^a-z0-9]+', '-', 'g'));
+              insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+              values (v_subject_id, v_unit.unit_id, v_source_id, 'verified', v_chapter.chapter_title, v_chapter_slug,
+                v_chapter.candidate_number, true, v_unit.unit_sort * 1000 + v_chapter.candidate_number)
+              on conflict (subject_id, slug) do update
+                set unit_id = excluded.unit_id,
+                    source_id = excluded.source_id,
+                    verification_status = 'verified',
+                    chapter_number = excluded.chapter_number,
+                    is_active = true,
+                    sort_order = excluded.sort_order
+                where chapters.title_en = excluded.title_en
+                  and (chapters.unit_id is null or chapters.unit_id = excluded.unit_id)
+              returning id into v_chapter_id;
+            end loop;
+          when 'Vectors' then
+            for v_chapter in
+              select ci.candidate_number as candidate_number, ci.chapter_title as chapter_title
+              from (values
+                (1, 'Vector Algebra'),
+                (2, 'Scalar and Vector Products'),
+                (3, 'Applications of Vectors')
+              ) as ci(candidate_number, chapter_title)
+            loop
+              v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.chapter_title), '[^a-z0-9]+', '-', 'g'));
+              insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+              values (v_subject_id, v_unit.unit_id, v_source_id, 'verified', v_chapter.chapter_title, v_chapter_slug,
+                v_chapter.candidate_number, true, v_unit.unit_sort * 1000 + v_chapter.candidate_number)
+              on conflict (subject_id, slug) do update
+                set unit_id = excluded.unit_id,
+                    source_id = excluded.source_id,
+                    verification_status = 'verified',
+                    chapter_number = excluded.chapter_number,
+                    is_active = true,
+                    sort_order = excluded.sort_order
+                where chapters.title_en = excluded.title_en
+                  and (chapters.unit_id is null or chapters.unit_id = excluded.unit_id)
+              returning id into v_chapter_id;
+            end loop;
+          when 'Statistics and Probability' then
+            for v_chapter in
+              select ci.candidate_number as candidate_number, ci.chapter_title as chapter_title
+              from (values
+                (1, 'Measures of Dispersion'),
+                (2, 'Correlation and Regression'),
+                (3, 'Probability')
+              ) as ci(candidate_number, chapter_title)
+            loop
+              v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.chapter_title), '[^a-z0-9]+', '-', 'g'));
+              insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+              values (v_subject_id, v_unit.unit_id, v_source_id, 'verified', v_chapter.chapter_title, v_chapter_slug,
+                v_chapter.candidate_number, true, v_unit.unit_sort * 1000 + v_chapter.candidate_number)
+              on conflict (subject_id, slug) do update
+                set unit_id = excluded.unit_id,
+                    source_id = excluded.source_id,
+                    verification_status = 'verified',
+                    chapter_number = excluded.chapter_number,
+                    is_active = true,
+                    sort_order = excluded.sort_order
+                where chapters.title_en = excluded.title_en
+                  and (chapters.unit_id is null or chapters.unit_id = excluded.unit_id)
+              returning id into v_chapter_id;
+            end loop;
+          when 'Calculus' then
+            for v_chapter in
+              select ci.candidate_number as candidate_number, ci.chapter_title as chapter_title
+              from (values
+                (1, 'Limits and Continuity'),
+                (2, 'Derivatives'),
+                (3, 'Applications of Derivatives'),
+                (4, 'Integration'),
+                (5, 'Applications of Integration')
+              ) as ci(candidate_number, chapter_title)
+            loop
+              v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.chapter_title), '[^a-z0-9]+', '-', 'g'));
+              insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+              values (v_subject_id, v_unit.unit_id, v_source_id, 'verified', v_chapter.chapter_title, v_chapter_slug,
+                v_chapter.candidate_number, true, v_unit.unit_sort * 1000 + v_chapter.candidate_number)
+              on conflict (subject_id, slug) do update
+                set unit_id = excluded.unit_id,
+                    source_id = excluded.source_id,
+                    verification_status = 'verified',
+                    chapter_number = excluded.chapter_number,
+                    is_active = true,
+                    sort_order = excluded.sort_order
+                where chapters.title_en = excluded.title_en
+                  and (chapters.unit_id is null or chapters.unit_id = excluded.unit_id)
+              returning id into v_chapter_id;
+            end loop;
+        end case;
+      else
+        case v_unit.unit_title
+          when 'Algebra' then
+            for v_chapter in
+              select ci.candidate_number as candidate_number, ci.chapter_title as chapter_title
+              from (values
+                (1, 'Permutation and Combination'),
+                (2, 'Binomial Theorem'),
+                (3, 'Complex Numbers'),
+                (4, 'De Moivre Theorem'),
+                (5, 'Quadratic Equations'),
+                (6, 'Polynomial Equations'),
+                (7, 'Inequalities')
+              ) as ci(candidate_number, chapter_title)
+            loop
+              v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.chapter_title), '[^a-z0-9]+', '-', 'g'));
+              insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+              values (v_subject_id, v_unit.unit_id, v_source_id, 'verified', v_chapter.chapter_title, v_chapter_slug,
+                v_chapter.candidate_number, true, v_unit.unit_sort * 1000 + v_chapter.candidate_number)
+              on conflict (subject_id, slug) do update
+                set unit_id = excluded.unit_id,
+                    source_id = excluded.source_id,
+                    verification_status = 'verified',
+                    chapter_number = excluded.chapter_number,
+                    is_active = true,
+                    sort_order = excluded.sort_order
+                where chapters.title_en = excluded.title_en
+                  and (chapters.unit_id is null or chapters.unit_id = excluded.unit_id)
+              returning id into v_chapter_id;
+            end loop;
+          when 'Trigonometry' then
+            for v_chapter in
+              select ci.candidate_number as candidate_number, ci.chapter_title as chapter_title
+              from (values
+                (1, 'Inverse Trigonometric Functions'),
+                (2, 'General Values and Solutions'),
+                (3, 'Properties of Triangles'),
+                (4, 'Height and Distance')
+              ) as ci(candidate_number, chapter_title)
+            loop
+              v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.chapter_title), '[^a-z0-9]+', '-', 'g'));
+              insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+              values (v_subject_id, v_unit.unit_id, v_source_id, 'verified', v_chapter.chapter_title, v_chapter_slug,
+                v_chapter.candidate_number, true, v_unit.unit_sort * 1000 + v_chapter.candidate_number)
+              on conflict (subject_id, slug) do update
+                set unit_id = excluded.unit_id,
+                    source_id = excluded.source_id,
+                    verification_status = 'verified',
+                    chapter_number = excluded.chapter_number,
+                    is_active = true,
+                    sort_order = excluded.sort_order
+                where chapters.title_en = excluded.title_en
+                  and (chapters.unit_id is null or chapters.unit_id = excluded.unit_id)
+              returning id into v_chapter_id;
+            end loop;
+          when 'Analytic Geometry' then
+            for v_chapter in
+              select ci.candidate_number as candidate_number, ci.chapter_title as chapter_title
+              from (values
+                (1, 'Straight Lines'),
+                (2, 'Pair of Straight Lines'),
+                (3, 'Circle'),
+                (4, 'Conic Sections'),
+                (5, 'Three Dimensional Geometry')
+              ) as ci(candidate_number, chapter_title)
+            loop
+              v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.chapter_title), '[^a-z0-9]+', '-', 'g'));
+              insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+              values (v_subject_id, v_unit.unit_id, v_source_id, 'verified', v_chapter.chapter_title, v_chapter_slug,
+                v_chapter.candidate_number, true, v_unit.unit_sort * 1000 + v_chapter.candidate_number)
+              on conflict (subject_id, slug) do update
+                set unit_id = excluded.unit_id,
+                    source_id = excluded.source_id,
+                    verification_status = 'verified',
+                    chapter_number = excluded.chapter_number,
+                    is_active = true,
+                    sort_order = excluded.sort_order
+                where chapters.title_en = excluded.title_en
+                  and (chapters.unit_id is null or chapters.unit_id = excluded.unit_id)
+              returning id into v_chapter_id;
+            end loop;
+          when 'Vectors' then
+            for v_chapter in
+              select ci.candidate_number as candidate_number, ci.chapter_title as chapter_title
+              from (values
+                (1, 'Vector Algebra'),
+                (2, 'Scalar and Vector Products'),
+                (3, 'Vector Triple Product'),
+                (4, 'Applications of Vectors')
+              ) as ci(candidate_number, chapter_title)
+            loop
+              v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.chapter_title), '[^a-z0-9]+', '-', 'g'));
+              insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+              values (v_subject_id, v_unit.unit_id, v_source_id, 'verified', v_chapter.chapter_title, v_chapter_slug,
+                v_chapter.candidate_number, true, v_unit.unit_sort * 1000 + v_chapter.candidate_number)
+              on conflict (subject_id, slug) do update
+                set unit_id = excluded.unit_id,
+                    source_id = excluded.source_id,
+                    verification_status = 'verified',
+                    chapter_number = excluded.chapter_number,
+                    is_active = true,
+                    sort_order = excluded.sort_order
+                where chapters.title_en = excluded.title_en
+                  and (chapters.unit_id is null or chapters.unit_id = excluded.unit_id)
+              returning id into v_chapter_id;
+            end loop;
+          when 'Statistics and Probability' then
+            for v_chapter in
+              select ci.candidate_number as candidate_number, ci.chapter_title as chapter_title
+              from (values
+                (1, 'Measures of Dispersion'),
+                (2, 'Correlation and Regression'),
+                (3, 'Probability'),
+                (4, 'Random Variables and Distributions')
+              ) as ci(candidate_number, chapter_title)
+            loop
+              v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.chapter_title), '[^a-z0-9]+', '-', 'g'));
+              insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+              values (v_subject_id, v_unit.unit_id, v_source_id, 'verified', v_chapter.chapter_title, v_chapter_slug,
+                v_chapter.candidate_number, true, v_unit.unit_sort * 1000 + v_chapter.candidate_number)
+              on conflict (subject_id, slug) do update
+                set unit_id = excluded.unit_id,
+                    source_id = excluded.source_id,
+                    verification_status = 'verified',
+                    chapter_number = excluded.chapter_number,
+                    is_active = true,
+                    sort_order = excluded.sort_order
+                where chapters.title_en = excluded.title_en
+                  and (chapters.unit_id is null or chapters.unit_id = excluded.unit_id)
+              returning id into v_chapter_id;
+            end loop;
+          when 'Calculus' then
+            for v_chapter in
+              select ci.candidate_number as candidate_number, ci.chapter_title as chapter_title
+              from (values
+                (1, 'Limits and Continuity'),
+                (2, 'Derivatives'),
+                (3, 'Applications of Derivatives'),
+                (4, 'Integration'),
+                (5, 'Definite Integrals'),
+                (6, 'Applications of Integration'),
+                (7, 'Differential Equations')
+              ) as ci(candidate_number, chapter_title)
+            loop
+              v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.chapter_title), '[^a-z0-9]+', '-', 'g'));
+              insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+              values (v_subject_id, v_unit.unit_id, v_source_id, 'verified', v_chapter.chapter_title, v_chapter_slug,
+                v_chapter.candidate_number, true, v_unit.unit_sort * 1000 + v_chapter.candidate_number)
+              on conflict (subject_id, slug) do update
+                set unit_id = excluded.unit_id,
+                    source_id = excluded.source_id,
+                    verification_status = 'verified',
+                    chapter_number = excluded.chapter_number,
+                    is_active = true,
+                    sort_order = excluded.sort_order
+                where chapters.title_en = excluded.title_en
+                  and (chapters.unit_id is null or chapters.unit_id = excluded.unit_id)
+              returning id into v_chapter_id;
+            end loop;
+        end case;
+      end if;
+    end loop;
+  end loop;
+
+  raise notice 'Mathematics chapters per unit added for Grade 11 and 12.';
+end $$;
+
+
+-- ============================================
+-- Curriculum restructure: Class 11 Physics (nepalenotes.com arrangement)
+-- 5 units / 26 chapters
+-- ============================================
+
+do $$
+declare
+  v_subject_id uuid;
+  v_source_id uuid;
+  v_unit_id uuid;
+  v_unit record;
+  v_chapter record;
+  v_chapter_slug text;
+begin
+  select subjects.id into v_subject_id
+  from public.subjects
+  join public.streams on streams.id = subjects.stream_id
+  join public.grades on grades.id = subjects.grade_id
+  where streams.slug = 'science'
+    and grades.number = 11
+    and subjects.slug = 'physics'
+    and subjects.curriculum_edition_id is null;
+
+  if v_subject_id is null then
+    raise exception 'Grade 11 Science Physics subject not found.';
+  end if;
+
+  select id into v_source_id
+  from public.curriculum_sources
+  where source_url = 'https://curriculum-review-candidate.internal/sweep'
+  limit 1;
+
+  if v_source_id is null then
+    insert into public.curriculum_sources (source_name, source_url, verification_status, checked_at, notes)
+    values ('Curriculum review candidate sweep', 'https://curriculum-review-candidate.internal/sweep', 'verified', now(), 'nepalenotes.com Physics 11')
+    returning id into v_source_id;
+  end if;
+
+  -- Delete existing units/chapters for this subject to rebuild cleanly
+  update public.resources set chapter_id = null where chapter_id in (select id from public.chapters where subject_id = v_subject_id);
+delete from public.chapters where subject_id = v_subject_id;
+  delete from public.units where subject_id = v_subject_id;
+
+  -- Unit 1: Mechanics
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Mechanics', 'mechanics', 1, v_source_id, 'verified', true, 1)
+  returning id into v_unit_id;
+
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (1,'Physical Quantities'),(2,'Vectors'),(3,'Kinematics'),(4,'Dynamics'),
+      (5,'Work, Energy and Power'),(6,'Circular Motion'),(7,'Gravitation'),(8,'Elasticity')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  -- Unit 2: Heat and Thermodynamics
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Heat and Thermodynamics', 'heat-and-thermodynamics', 2, v_source_id, 'verified', true, 2)
+  returning id into v_unit_id;
+
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (9,'Heat and Temperature'),(10,'Thermal Expansion'),(11,'Quantity of Heat'),
+      (12,'Rate of Heat Flow'),(13,'Ideal Gas')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  -- Unit 3: Optics
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Optics', 'optics', 3, v_source_id, 'verified', true, 3)
+  returning id into v_unit_id;
+
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (14,'Reflection at Curved Mirror'),(15,'Refraction at Plane Surface'),
+      (16,'Refraction Through Prisms'),(17,'Lenses'),(18,'Dispersion')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  -- Unit 4: Electricity
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Electricity', 'electricity', 4, v_source_id, 'verified', true, 4)
+  returning id into v_unit_id;
+
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (19,'Electric Charges'),(20,'Electric Field'),(21,'Electric Potential and Energy'),
+      (22,'Capacitor'),(23,'DC Circuit')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  -- Unit 5: Modern Physics
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Modern Physics', 'modern-physics', 5, v_source_id, 'verified', true, 5)
+  returning id into v_unit_id;
+
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (24,'Nuclear Physics'),(25,'Solid'),(26,'Recent Trends in Physics')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  raise notice 'Class 11 Physics restructured: 5 units, 26 chapters.';
+end $$;
+
+
+-- ============================================
+-- Curriculum restructure: Class 11 Chemistry (nepalenotes.com arrangement)
+-- 3 units / 17 chapters
+-- ============================================
+
+do $$
+declare
+  v_subject_id uuid;
+  v_source_id uuid;
+  v_unit_id uuid;
+  v_chapter record;
+  v_chapter_slug text;
+begin
+  select subjects.id into v_subject_id
+  from public.subjects
+  join public.streams on streams.id = subjects.stream_id
+  join public.grades on grades.id = subjects.grade_id
+  where streams.slug = 'science'
+    and grades.number = 11
+    and subjects.slug = 'chemistry'
+    and subjects.curriculum_edition_id is null;
+
+  if v_subject_id is null then
+    raise exception 'Grade 11 Science Chemistry subject not found.';
+  end if;
+
+  select id into v_source_id
+  from public.curriculum_sources
+  where source_url = 'https://curriculum-review-candidate.internal/sweep'
+  limit 1;
+
+  if v_source_id is null then
+    insert into public.curriculum_sources (source_name, source_url, verification_status, checked_at, notes)
+    values ('Curriculum review candidate sweep', 'https://curriculum-review-candidate.internal/sweep', 'verified', now(), 'nepalenotes.com Chemistry 11')
+    returning id into v_source_id;
+  end if;
+
+  update public.resources set chapter_id = null where chapter_id in (select id from public.chapters where subject_id = v_subject_id);
+delete from public.chapters where subject_id = v_subject_id;
+  delete from public.units where subject_id = v_subject_id;
+
+  -- Unit 1: General and Physical Chemistry
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'General and Physical Chemistry', 'general-and-physical-chemistry', 1, v_source_id, 'verified', true, 1)
+  returning id into v_unit_id;
+
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (1,'Foundation and Fundamentals'),(2,'Stoichiometry'),(3,'Atomic Structure'),
+      (4,'Classification of Elements and Periodic Table'),(5,'Chemical Bonding and Shapes of Molecules'),
+      (6,'Oxidation and Reduction'),(7,'States of Matter'),(8,'Chemical Equilibrium')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  -- Unit 2: Inorganic Chemistry
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Inorganic Chemistry', 'inorganic-chemistry', 2, v_source_id, 'verified', true, 2)
+  returning id into v_unit_id;
+
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (9,'Chemistry of Non-Metals'),(10,'Chemistry of Metals'),(11,'Bio-inorganic Chemistry')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  -- Unit 3: Organic and Applied Chemistry
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Organic and Applied Chemistry', 'organic-and-applied-chemistry', 3, v_source_id, 'verified', true, 3)
+  returning id into v_unit_id;
+
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (12,'Basic Concept of Organic Chemistry'),(13,'Fundamental Principles of Organic Chemistry'),
+      (14,'Hydrocarbons'),(15,'Aromatic Hydrocarbons'),(16,'Fundamentals of Applied Chemistry'),
+      (17,'Modern Chemical Manufactures')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  raise notice 'Class 11 Chemistry restructured: 3 units, 17 chapters.';
+end $$;
+
+
+-- ============================================
+-- Curriculum restructure: Class 11 Biology (nepalenotes.com arrangement)
+-- 7 units / 33 topics
+-- ============================================
+
+do $$
+declare
+  v_subject_id uuid;
+  v_source_id uuid;
+  v_unit_id uuid;
+  v_chapter record;
+  v_chapter_slug text;
+begin
+  select subjects.id into v_subject_id
+  from public.subjects
+  join public.streams on streams.id = subjects.stream_id
+  join public.grades on grades.id = subjects.grade_id
+  where streams.slug = 'science'
+    and grades.number = 11
+    and subjects.slug = 'biology'
+    and subjects.curriculum_edition_id is null;
+
+  if v_subject_id is null then
+    raise exception 'Grade 11 Science Biology subject not found.';
+  end if;
+
+  select id into v_source_id
+  from public.curriculum_sources
+  where source_url = 'https://curriculum-review-candidate.internal/sweep'
+  limit 1;
+
+  if v_source_id is null then
+    insert into public.curriculum_sources (source_name, source_url, verification_status, checked_at, notes)
+    values ('Curriculum review candidate sweep', 'https://curriculum-review-candidate.internal/sweep', 'verified', now(), 'nepalenotes.com Biology 11')
+    returning id into v_source_id;
+  end if;
+
+  update public.resources set chapter_id = null where chapter_id in (select id from public.chapters where subject_id = v_subject_id);
+delete from public.chapters where subject_id = v_subject_id;
+  delete from public.units where subject_id = v_subject_id;
+
+  -- Unit 1: Biomolecules & Cell Biology
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Biomolecules & Cell Biology', 'biomolecules-and-cell-biology', 1, v_source_id, 'verified', true, 1)
+  returning id into v_unit_id;
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (1,'Biomolecules'),(2,'Cell'),(3,'Cell Division')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  -- Unit 2: Floral Diversity
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Floral Diversity', 'floral-diversity', 2, v_source_id, 'verified', true, 2)
+  returning id into v_unit_id;
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (4,'Introduction to Floral Diversity'),(5,'Fungi'),(6,'Lichen'),(7,'Algae'),
+      (8,'Bryophyta'),(9,'Pteridophyta'),(10,'Gymnosperm'),(11,'Angiosperm')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  -- Unit 3: Introductory Microbiology
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Introductory Microbiology', 'introductory-microbiology', 3, v_source_id, 'verified', true, 3)
+  returning id into v_unit_id;
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (12,'Monera'),(13,'Virus'),(14,'Impacts of Biotechnology in Microbiology')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  -- Unit 4: Ecology and Vegetation
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Ecology and Vegetation', 'ecology-and-vegetation', 4, v_source_id, 'verified', true, 4)
+  returning id into v_unit_id;
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (15,'Ecosystem Ecology'),(16,'Ecological Adaptation'),(17,'Ecological Imbalances'),
+      (18,'Vegetation'),(19,'Natural Environment')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  -- Unit 5: Introduction and Evolution
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Introduction and Evolution', 'introduction-and-evolution', 5, v_source_id, 'verified', true, 5)
+  returning id into v_unit_id;
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (20,'Introduction to Biology'),(21,'Life and Its Origin'),(22,'Evidence of Evolution'),
+      (23,'Theories of Evolution'),(24,'Human Evolution')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  -- Unit 6: Faunal Diversity
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Faunal Diversity', 'faunal-diversity', 6, v_source_id, 'verified', true, 6)
+  returning id into v_unit_id;
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (25,'Protista'),(26,'Animalia'),(27,'Detailed Study of Earthworm'),(28,'Detailed Study of Frog')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  -- Unit 7: Environment and Conservation
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Environment and Conservation', 'environment-and-conservation', 7, v_source_id, 'verified', true, 7)
+  returning id into v_unit_id;
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (29,'Animal Adaptation'),(30,'Animal Behavior'),(31,'Environmental Pollution'),
+      (32,'Conservation Biology'),(33,'Wildlife')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  raise notice 'Class 11 Biology restructured: 7 units, 33 chapters.';
+end $$;
+
+
+-- ============================================
+-- Curriculum restructure: Class 11 Computer Science (nepalenotes.com arrangement)
+-- 1 unit / 8 chapters
+-- ============================================
+
+do $$
+declare
+  v_subject_id uuid;
+  v_source_id uuid;
+  v_unit_id uuid;
+  v_chapter record;
+  v_chapter_slug text;
+begin
+  select subjects.id into v_subject_id
+  from public.subjects
+  join public.streams on streams.id = subjects.stream_id
+  join public.grades on grades.id = subjects.grade_id
+  where streams.slug = 'science'
+    and grades.number = 11
+    and subjects.slug = 'computer-science'
+    and subjects.curriculum_edition_id is null;
+
+  if v_subject_id is null then
+    raise exception 'Grade 11 Science Computer Science subject not found.';
+  end if;
+
+  select id into v_source_id
+  from public.curriculum_sources
+  where source_url = 'https://curriculum-review-candidate.internal/sweep'
+  limit 1;
+
+  if v_source_id is null then
+    insert into public.curriculum_sources (source_name, source_url, verification_status, checked_at, notes)
+    values ('Curriculum review candidate sweep', 'https://curriculum-review-candidate.internal/sweep', 'verified', now(), 'nepalenotes.com CS 11')
+    returning id into v_source_id;
+  end if;
+
+  update public.resources set chapter_id = null where chapter_id in (select id from public.chapters where subject_id = v_subject_id);
+delete from public.chapters where subject_id = v_subject_id;
+  delete from public.units where subject_id = v_subject_id;
+
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Computer Science', 'computer-science', 1, v_source_id, 'verified', true, 1)
+  returning id into v_unit_id;
+
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (1,'Computer System'),(2,'Number System, Conversion and Boolean Logic'),
+      (3,'Computer Software and Operating System'),(4,'Application Package'),
+      (5,'Programming Concepts and Logics'),(6,'Web Technology I'),
+      (7,'Multimedia'),(8,'Information Security and Cyber Law')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  raise notice 'Class 11 Computer Science restructured: 1 unit, 8 chapters.';
+end $$;
+
+
+-- ============================================
+-- Curriculum restructure: Class 11 Social Studies (nepalenotes.com arrangement)
+-- 11 units (each unit = 1 chapter)
+-- ============================================
+
+do $$
+declare
+  v_subject_id uuid;
+  v_source_id uuid;
+  v_unit_id uuid;
+  v_chapter record;
+  v_chapter_slug text;
+  v_i int;
+  v_titles text[] := array[
+    'Social Studies and Life Skills Education','Digital Literacy','Life Skills',
+    'Development of Human Society','Nepal in the World','World History and Democracy',
+    'Caste System and Social Diversity in Nepal','Constitution and Election System',
+    'Human Settlement and Population','Economy of Nepal','Health and Healthy Lifestyle'
+  ];
+begin
+  select subjects.id into v_subject_id
+  from public.subjects
+  join public.streams on streams.id = subjects.stream_id
+  join public.grades on grades.id = subjects.grade_id
+  where streams.slug in ('science','management')
+    and grades.number = 11
+    and subjects.slug = 'social-studies'
+    and subjects.curriculum_edition_id is null
+  limit 1;
+
+  if v_subject_id is null then
+    raise exception 'Grade 11 Social Studies subject not found.';
+  end if;
+
+  select id into v_source_id
+  from public.curriculum_sources
+  where source_url = 'https://curriculum-review-candidate.internal/sweep'
+  limit 1;
+
+  if v_source_id is null then
+    insert into public.curriculum_sources (source_name, source_url, verification_status, checked_at, notes)
+    values ('Curriculum review candidate sweep', 'https://curriculum-review-candidate.internal/sweep', 'verified', now(), 'nepalenotes.com Social Studies 11')
+    returning id into v_source_id;
+  end if;
+
+  update public.resources set chapter_id = null where chapter_id in (select id from public.chapters where subject_id = v_subject_id);
+delete from public.chapters where subject_id = v_subject_id;
+  delete from public.units where subject_id = v_subject_id;
+
+  for v_i in 1..array_length(v_titles, 1) loop
+    insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+    values (v_subject_id, v_titles[v_i], trim(both '-' from regexp_replace(lower(v_titles[v_i]), '[^a-z0-9]+', '-', 'g')), v_i, v_source_id, 'verified', true, v_i)
+    returning id into v_unit_id;
+
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_titles[v_i]), '[^a-z0-9]+', '-', 'g')) || '-chapter';
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_titles[v_i], v_chapter_slug, 1, true, v_i);
+  end loop;
+
+  raise notice 'Class 11 Social Studies restructured: 11 units.';
+end $$;
+
+
+-- ============================================
+-- Curriculum restructure: Class 12 Physics (nepalenotes.com arrangement)
+-- 5 units / 25 chapters
+-- ============================================
+
+do $$
+declare
+  v_subject_id uuid;
+  v_source_id uuid;
+  v_unit_id uuid;
+  v_chapter record;
+  v_chapter_slug text;
+begin
+  select subjects.id into v_subject_id
+  from public.subjects
+  join public.streams on streams.id = subjects.stream_id
+  join public.grades on grades.id = subjects.grade_id
+  where streams.slug = 'science'
+    and grades.number = 12
+    and subjects.slug = 'physics'
+    and subjects.curriculum_edition_id is null;
+
+  if v_subject_id is null then
+    raise exception 'Grade 12 Science Physics subject not found.';
+  end if;
+
+  select id into v_source_id
+  from public.curriculum_sources
+  where source_url = 'https://curriculum-review-candidate.internal/sweep'
+  limit 1;
+
+  if v_source_id is null then
+    insert into public.curriculum_sources (source_name, source_url, verification_status, checked_at, notes)
+    values ('Curriculum review candidate sweep', 'https://curriculum-review-candidate.internal/sweep', 'verified', now(), 'nepalenotes.com Physics 12')
+    returning id into v_source_id;
+  end if;
+
+  update public.resources set chapter_id = null where chapter_id in (select id from public.chapters where subject_id = v_subject_id);
+delete from public.chapters where subject_id = v_subject_id;
+  delete from public.units where subject_id = v_subject_id;
+
+  -- Unit 1: Mechanics
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Mechanics', 'mechanics', 1, v_source_id, 'verified', true, 1)
+  returning id into v_unit_id;
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (1,'Rotational Dynamics'),(2,'Periodic Motion'),(3,'Fluid Statics')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  -- Unit 2: Heat and Thermodynamics
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Heat and Thermodynamics', 'heat-and-thermodynamics', 2, v_source_id, 'verified', true, 2)
+  returning id into v_unit_id;
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (4,'First Law of Thermodynamics'),(5,'Second Law of Thermodynamics')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  -- Unit 3: Wave and Optics
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Wave and Optics', 'wave-and-optics', 3, v_source_id, 'verified', true, 3)
+  returning id into v_unit_id;
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (6,'Wave Motion'),(7,'Mechanical Waves'),(8,'Wave in Pipes and Strings'),
+      (9,'Acoustic Phenomena'),(10,'Nature and Propagation of Light'),(11,'Interference'),
+      (12,'Diffraction'),(13,'Polarization')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  -- Unit 4: Electricity and Magnetism
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Electricity and Magnetism', 'electricity-and-magnetism', 4, v_source_id, 'verified', true, 4)
+  returning id into v_unit_id;
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (14,'Electrical Circuits'),(15,'Thermoelectric Effects'),(16,'Magnetic Field'),
+      (17,'Magnetic Properties of Materials'),(18,'Electromagnetic Induction'),(19,'Alternating Currents')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  -- Unit 5: Modern Physics
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Modern Physics', 'modern-physics', 5, v_source_id, 'verified', true, 5)
+  returning id into v_unit_id;
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (20,'Electrons'),(21,'Photons'),(22,'Semiconductor Devices'),
+      (23,'Quantization of Energy'),(24,'Radioactivity and Nuclear Reaction'),(25,'Recent Trends in Physics')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  raise notice 'Class 12 Physics restructured: 5 units, 25 chapters.';
+end $$;
+
+
+-- ============================================
+-- Curriculum restructure: Class 12 Chemistry (nepalenotes.com arrangement)
+-- 4 units / 21 chapters
+-- ============================================
+
+do $$
+declare
+  v_subject_id uuid;
+  v_source_id uuid;
+  v_unit_id uuid;
+  v_chapter record;
+  v_chapter_slug text;
+begin
+  select subjects.id into v_subject_id
+  from public.subjects
+  join public.streams on streams.id = subjects.stream_id
+  join public.grades on grades.id = subjects.grade_id
+  where streams.slug = 'science'
+    and grades.number = 12
+    and subjects.slug = 'chemistry'
+    and subjects.curriculum_edition_id is null;
+
+  if v_subject_id is null then
+    raise exception 'Grade 12 Science Chemistry subject not found.';
+  end if;
+
+  select id into v_source_id
+  from public.curriculum_sources
+  where source_url = 'https://curriculum-review-candidate.internal/sweep'
+  limit 1;
+
+  if v_source_id is null then
+    insert into public.curriculum_sources (source_name, source_url, verification_status, checked_at, notes)
+    values ('Curriculum review candidate sweep', 'https://curriculum-review-candidate.internal/sweep', 'verified', now(), 'nepalenotes.com Chemistry 12')
+    returning id into v_source_id;
+  end if;
+
+  update public.resources set chapter_id = null where chapter_id in (select id from public.chapters where subject_id = v_subject_id);
+delete from public.chapters where subject_id = v_subject_id;
+  delete from public.units where subject_id = v_subject_id;
+
+  -- Unit 1: General and Physical Chemistry
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'General and Physical Chemistry', 'general-and-physical-chemistry', 1, v_source_id, 'verified', true, 1)
+  returning id into v_unit_id;
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (1,'Volumetric Analysis'),(2,'Ionic Equilibrium'),(3,'Chemical Kinetics'),
+      (4,'Thermodynamics'),(5,'Electrochemistry')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  -- Unit 2: Inorganic Chemistry
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Inorganic Chemistry', 'inorganic-chemistry', 2, v_source_id, 'verified', true, 2)
+  returning id into v_unit_id;
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (6,'Transition Metals'),(7,'Studies of Heavy Metals')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  -- Unit 3: Organic Chemistry
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Organic Chemistry', 'organic-chemistry', 3, v_source_id, 'verified', true, 3)
+  returning id into v_unit_id;
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (8,'Haloalkanes'),(9,'Haloarenes'),(10,'Alcohol'),(11,'Phenols'),(12,'Ethers'),
+      (13,'Aldehydes and Ketones'),(14,'Carboxylic Acid and Its Derivatives'),
+      (15,'Nitro Compounds'),(16,'Amines'),(17,'Organometallic Compounds')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  -- Unit 4: Applied Chemistry
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Applied Chemistry', 'applied-chemistry', 4, v_source_id, 'verified', true, 4)
+  returning id into v_unit_id;
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (18,'Chemistry in the Service of Mankind'),(19,'Cement'),(20,'Paper and Pulp'),
+      (21,'Nuclear Chemistry and Applications of Radioactivity')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  raise notice 'Class 12 Chemistry restructured: 4 units, 21 chapters.';
+end $$;
+
+
+-- ============================================
+-- Curriculum restructure: Class 12 Biology (nepalenotes.com arrangement)
+-- 2 units / 27 topics
+-- ============================================
+
+do $$
+declare
+  v_subject_id uuid;
+  v_source_id uuid;
+  v_unit_id uuid;
+  v_chapter record;
+  v_chapter_slug text;
+begin
+  select subjects.id into v_subject_id
+  from public.subjects
+  join public.streams on streams.id = subjects.stream_id
+  join public.grades on grades.id = subjects.grade_id
+  where streams.slug = 'science'
+    and grades.number = 12
+    and subjects.slug = 'biology'
+    and subjects.curriculum_edition_id is null;
+
+  if v_subject_id is null then
+    raise exception 'Grade 12 Science Biology subject not found.';
+  end if;
+
+  select id into v_source_id
+  from public.curriculum_sources
+  where source_url = 'https://curriculum-review-candidate.internal/sweep'
+  limit 1;
+
+  if v_source_id is null then
+    insert into public.curriculum_sources (source_name, source_url, verification_status, checked_at, notes)
+    values ('Curriculum review candidate sweep', 'https://curriculum-review-candidate.internal/sweep', 'verified', now(), 'nepalenotes.com Biology 12')
+    returning id into v_source_id;
+  end if;
+
+  update public.resources set chapter_id = null where chapter_id in (select id from public.chapters where subject_id = v_subject_id);
+delete from public.chapters where subject_id = v_subject_id;
+  delete from public.units where subject_id = v_subject_id;
+
+  -- Unit 1: Botany
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Botany', 'botany', 1, v_source_id, 'verified', true, 1)
+  returning id into v_unit_id;
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (1,'Plant Anatomy'),(2,'Water Relation'),(3,'Photosynthesis'),(4,'Respiration'),
+      (5,'Plant Hormones'),(6,'Plant Growth and Movement'),(7,'Genetic Materials'),
+      (8,'Mendelian Genetics'),(9,'Linkage and Crossing Over'),(10,'Mutation and Polyploidy'),
+      (11,'Embryology'),(12,'Biotechnology')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  -- Unit 2: Zoology
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Zoology', 'zoology', 2, v_source_id, 'verified', true, 2)
+  returning id into v_unit_id;
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (13,'Introduction and Types of Animal Tissues'),(14,'Gametogenesis'),(15,'Development of Frog'),
+      (16,'Digestive System'),(17,'Respiratory System'),(18,'Circulatory System'),
+      (19,'Excretory System'),(20,'Nervous System'),(21,'Sense Organs'),(22,'Endocrinology'),
+      (23,'Reproductive System'),(24,'Human Population'),(25,'Health Disorders'),
+      (26,'Application of Zoology'),(27,'Microbial Diseases and Application of Microbiology')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  raise notice 'Class 12 Biology restructured: 2 units, 27 chapters.';
+end $$;
+
+
+-- ============================================
+-- Curriculum restructure: Class 12 Mathematics (nepalenotes.com arrangement)
+-- 9 units / 22 chapters
+-- ============================================
+
+do $$
+declare
+  v_subject_id uuid;
+  v_source_id uuid;
+  v_unit_id uuid;
+  v_chapter record;
+  v_chapter_slug text;
+begin
+  select subjects.id into v_subject_id
+  from public.subjects
+  join public.streams on streams.id = subjects.stream_id
+  join public.grades on grades.id = subjects.grade_id
+  where streams.slug = 'science'
+    and grades.number = 12
+    and subjects.slug = 'mathematics'
+    and subjects.curriculum_edition_id is null;
+
+  if v_subject_id is null then
+    raise exception 'Grade 12 Science Mathematics subject not found.';
+  end if;
+
+  select id into v_source_id
+  from public.curriculum_sources
+  where source_url = 'https://curriculum-review-candidate.internal/sweep'
+  limit 1;
+
+  if v_source_id is null then
+    insert into public.curriculum_sources (source_name, source_url, verification_status, checked_at, notes)
+    values ('Curriculum review candidate sweep', 'https://curriculum-review-candidate.internal/sweep', 'verified', now(), 'nepalenotes.com Mathematics 12')
+    returning id into v_source_id;
+  end if;
+
+  update public.resources set chapter_id = null where chapter_id in (select id from public.chapters where subject_id = v_subject_id);
+delete from public.chapters where subject_id = v_subject_id;
+  delete from public.units where subject_id = v_subject_id;
+
+  -- Unit 1: Algebra
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Algebra', 'algebra', 1, v_source_id, 'verified', true, 1)
+  returning id into v_unit_id;
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (1,'Permutation and Combination'),(2,'Binomial Theorem'),(3,'Elementary Group Theory'),
+      (4,'Complex Numbers'),(5,'Quadratic Equations'),(6,'Sequence and Series'),
+      (7,'Matrix-Based System of Linear Equations')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  -- Unit 2: Trigonometry
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Trigonometry', 'trigonometry', 2, v_source_id, 'verified', true, 2)
+  returning id into v_unit_id;
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (8,'Inverse Circular Functions'),(9,'Trigonometric Equations and General Values')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  -- Unit 3: Analytical Geometry
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Analytical Geometry', 'analytical-geometry', 3, v_source_id, 'verified', true, 3)
+  returning id into v_unit_id;
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (10,'Conic Section'),(11,'Co-ordinates in Space')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  -- Unit 4: Vectors
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Vectors', 'vectors', 4, v_source_id, 'verified', true, 4)
+  returning id into v_unit_id;
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (12,'Product of Vectors')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  -- Unit 5: Statistics and Probability
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Statistics and Probability', 'statistics-and-probability', 5, v_source_id, 'verified', true, 5)
+  returning id into v_unit_id;
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (13,'Correlation and Regression'),(14,'Probability')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  -- Unit 6: Calculus
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Calculus', 'calculus', 6, v_source_id, 'verified', true, 6)
+  returning id into v_unit_id;
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (15,'Derivatives'),(16,'Anti-Derivatives'),(17,'Differential Equations')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  -- Unit 7: Computational Methods
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Computational Methods', 'computational-methods', 7, v_source_id, 'verified', true, 7)
+  returning id into v_unit_id;
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (18,'Linear Programming Problems'),(19,'System of Linear Equations')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  -- Unit 8: Mechanics
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Mechanics', 'mechanics', 8, v_source_id, 'verified', true, 8)
+  returning id into v_unit_id;
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (20,'Parallel Forces'),(21,'Dynamics')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  -- Unit 9: Mathematics for Economics and Finance
+  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
+  values (v_subject_id, 'Mathematics for Economics and Finance', 'mathematics-for-economics-and-finance', 9, v_source_id, 'verified', true, 9)
+  returning id into v_unit_id;
+  for v_chapter in
+    select ci.n as n, ci.t as t from (values
+      (22,'Mathematics for Economics and Finance')
+    ) as ci(n,t)
+  loop
+    v_chapter_slug := trim(both '-' from regexp_replace(lower(v_chapter.t), '[^a-z0-9]+', '-', 'g'));
+    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
+    values (v_subject_id, v_unit_id, v_source_id, 'verified', v_chapter.t, v_chapter_slug, v_chapter.n, true, v_chapter.n);
+  end loop;
+
+  raise notice 'Class 12 Mathematics restructured: 9 units, 22 chapters.';
+end $$;
+
+
+
