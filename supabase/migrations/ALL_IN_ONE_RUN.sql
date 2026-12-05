@@ -427,6 +427,7 @@ begin
                   and (chapters.unit_id is null or chapters.unit_id = excluded.unit_id)
               returning id into v_chapter_id;
             end loop;
+        else null;
         end case;
       else
         case v_unit.unit_title
@@ -587,6 +588,7 @@ begin
                   and (chapters.unit_id is null or chapters.unit_id = excluded.unit_id)
               returning id into v_chapter_id;
             end loop;
+        else null;
         end case;
       end if;
     end loop;
@@ -1563,6 +1565,7 @@ delete from public.chapters where subject_id = v_subject_id;
 
   raise notice 'Class 12 Mathematics restructured: 9 units, 22 chapters.';
 end $$;
+
 
 
 

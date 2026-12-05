@@ -211,6 +211,7 @@ begin
                   and (chapters.unit_id is null or chapters.unit_id = excluded.unit_id)
               returning id into v_chapter_id;
             end loop;
+        else null;
         end case;
       else
         -- Grade 12 Mathematics chapters per unit
@@ -372,6 +373,7 @@ begin
                   and (chapters.unit_id is null or chapters.unit_id = excluded.unit_id)
               returning id into v_chapter_id;
             end loop;
+        else null;
         end case;
       end if;
     end loop;
@@ -379,4 +381,5 @@ begin
 
   raise notice 'Mathematics chapters per unit added for Grade 11 and 12.';
 end $$;
+
 
