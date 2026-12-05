@@ -18,8 +18,8 @@ export async function generateMetadata({
   const t = messages[locale];
   return {
     title: locale === "ne"
-      ? "eNotes Nepal — कक्षा ११ र १२ का निःशुल्क अध्ययन सामग्री"
-      : "eNotes Nepal — Free Study Resources for NEB Grade 11 & 12",
+      ? "कक्षा ११ र १२ का निःशुल्क अध्ययन सामग्री"
+      : "Free NEB Grade 11 & 12 Notes, Past Papers",
     description: t.homeDescription,
   };
 }

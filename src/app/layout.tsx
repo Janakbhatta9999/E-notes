@@ -23,7 +23,6 @@ export const metadata: Metadata = {
   },
   description:
     'Free notes, past papers and model questions for Nepal NEB Grade 11 and 12 Science and Management students.',
-  keywords: ['NEB', 'Nepal', 'Grade 11', 'Grade 12', 'Science', 'Management', 'notes', 'past papers'],
 }
 
 const themeInitScript = `
