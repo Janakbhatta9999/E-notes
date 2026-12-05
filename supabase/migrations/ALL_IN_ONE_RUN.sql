@@ -159,7 +159,7 @@ begin
 
     if v_subject_id is null then
       raise notice 'Grade % Science Mathematics subject not found.';
-  return;, v_grade;
+  return;
     end if;
 
     update public.curriculum_review_items
@@ -263,7 +263,7 @@ begin
 
     if v_subject_id is null then
       raise notice 'Grade % Science Mathematics subject not found.';
-  return;, v_grade;
+  return;
     end if;
 
     for v_unit in
@@ -625,7 +625,7 @@ begin
 
   if v_subject_id is null then
     raise notice 'Grade 11 Science Physics subject not found.';
-  return;;
+  return;
   end if;
 
   select id into v_source_id
@@ -751,7 +751,7 @@ begin
 
   if v_subject_id is null then
     raise notice 'Grade 11 Science Chemistry subject not found.';
-  return;;
+  return;
   end if;
 
   select id into v_source_id
@@ -846,7 +846,7 @@ begin
 
   if v_subject_id is null then
     raise notice 'Grade 11 Science Biology subject not found.';
-  return;;
+  return;
   end if;
 
   select id into v_source_id
@@ -994,7 +994,7 @@ begin
 
   if v_subject_id is null then
     raise notice 'Grade 11 Science Computer Science subject not found.';
-  return;;
+  return;
   end if;
 
   select id into v_source_id
@@ -1120,7 +1120,7 @@ begin
 
   if v_subject_id is null then
     raise notice 'Grade 12 Science Physics subject not found.';
-  return;;
+  return;
   end if;
 
   select id into v_source_id
@@ -1240,7 +1240,7 @@ begin
 
   if v_subject_id is null then
     raise notice 'Grade 12 Science Chemistry subject not found.';
-  return;;
+  return;
   end if;
 
   select id into v_source_id
@@ -1346,7 +1346,7 @@ begin
 
   if v_subject_id is null then
     raise notice 'Grade 12 Science Biology subject not found.';
-  return;;
+  return;
   end if;
 
   select id into v_source_id
@@ -1427,7 +1427,7 @@ begin
 
   if v_subject_id is null then
     raise notice 'Grade 12 Science Mathematics subject not found.';
-  return;;
+  return;
   end if;
 
   select id into v_source_id
@@ -1575,6 +1575,8 @@ delete from public.chapters where subject_id = v_subject_id;
 
   raise notice 'Class 12 Mathematics restructured: 9 units, 22 chapters.';
 end $$;
+
+
 
 
 
