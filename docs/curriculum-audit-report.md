@@ -67,10 +67,12 @@ The platform has 40 active subjects across Science and Management streams for Cl
 None — all 9 Science + 7 Management subjects present for both grades (28 total + 4 English + 4 Nepali = 40... wait, that's 28 + 8 = 36). Actually 9+7=16 per... no. Let me recount: Science has 9 subjects (Physics, Chemistry, Biology, Math, CS, English, Nepali, Social Studies) = wait, that's 8. Management has 7 (Accountancy, Economics, Business Studies, Business Math, English, Nepali, Social Studies) = 7. Total 15 × 2 grades = 30 + 4 extra English/Nepali = 34? The DB shows 40 subjects. There may be duplicates.
 
 ### Missing Chapters
-- English: 0 chapters (4 subject records)
-- Nepali: 0 chapters (4 subject records)
-- Business Studies: 0 chapters (2 subject records)
-- Business Mathematics: 0 chapters (2 subject records)
+- English: 0 chapters (4 subject records) — no curriculum data available
+- Nepali: 0 chapters (4 subject records) — no curriculum data available
+- Business Studies: MIGRATIONS CREATED (Class 11: 8 ch, Class 12: 10 ch)
+- Business Mathematics: MIGRATIONS CREATED (Class 11: 6 units, Class 12: 6 units)
+- Accountancy: MIGRATIONS CREATED (Class 11: 23 ch, Class 12: 17 ch)
+- Economics: MIGRATIONS CREATED (Class 11: 13 ch, Class 12: 16 ch)
 
 ## E. Incorrect Items
 - Computer Science Grade 12: 72 sub-topic rows instead of ~8 units
@@ -82,11 +84,13 @@ None — all 9 Science + 7 Management subjects present for both grades (28 total
 3. No Business Studies/Business Mathematics curriculum data
 4. Duplicate subject records possible (English appears 4 times, Nepali 4 times)
 
-## G. Recommended Corrections
-1. Rebuild CS 12 with proper 8-unit structure
-2. Seed English and Nepali curriculum (compulsory subjects)
-3. Seed Business Studies and Business Mathematics curriculum
-4. Verify Accountancy, Economics, Mathematics against official CDC
+## G. Recommended Corrections (Updated 2026-12-05)
+1. Rebuild CS 12 with proper 8-unit structure — PENDING
+2. Seed English and Nepali curriculum (compulsory subjects) — PENDING (no data)
+3. ~~Seed Business Studies and Business Mathematics curriculum~~ — DONE (migrations created)
+4. ~~Verify Accountancy, Economics, Mathematics against official CDC~~ — PARTIALLY DONE (chapters seeded from community sources; CDC verification still pending)
+5. Run new management migrations in Supabase SQL Editor
+6. Push to Vercel after verification
 5. Remove sub-topic-level rows from CS 12
 
 ## H. Source References
