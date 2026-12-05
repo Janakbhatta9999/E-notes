@@ -8,6 +8,8 @@ import { messages } from "@/i18n";
 import { siteConfig } from "@/config/site";
 import { AuthNav } from "@/components/public/AuthNav";
 
+const aiTutorEnabled = process.env.NEXT_PUBLIC_ENABLE_AI_TUTOR === "true";
+
 export function PublicHeader({ locale }: { locale: Locale }) {
   const pathname = usePathname();
   const mobileMenuRef = useRef<HTMLDetailsElement>(null);
@@ -18,7 +20,7 @@ export function PublicHeader({ locale }: { locale: Locale }) {
     { href: `/${locale}/past-papers`, label: t.pastPapers },
     { href: `/${locale}/model-questions`, label: t.modelQuestions },
     { href: `/${locale}/search`, label: t.search },
-    { href: `/${locale}/ai-tutor`, label: t.aiTutorShort },
+    ...(aiTutorEnabled ? [{ href: `/${locale}/ai-tutor`, label: t.aiTutorShort }] : []),
     { href: `/${locale}/about`, label: t.about },
     { href: `/${locale}/contact`, label: t.contact },
   ];
