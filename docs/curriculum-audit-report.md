@@ -85,11 +85,11 @@ None — all 9 Science + 7 Management subjects present for both grades (28 total
 4. Duplicate subject records possible (English appears 4 times, Nepali 4 times)
 
 ## G. Recommended Corrections (Updated 2026-12-05)
-1. Rebuild CS 12 with proper 8-unit structure — PENDING
-2. Seed English and Nepali curriculum (compulsory subjects) — PENDING (no data)
+1. ~~Rebuild CS 12 with proper 8-unit structure~~ — DONE (7 units, 76 chapters)
+2. Seed English and Nepali curriculum (compulsory subjects) — BLOCKED (no curriculum data available; CDC sites unreachable)
 3. ~~Seed Business Studies and Business Mathematics curriculum~~ — DONE (migrations created)
 4. ~~Verify Accountancy, Economics, Mathematics against official CDC~~ — PARTIALLY DONE (chapters seeded from community sources; CDC verification still pending)
-5. Run new management migrations in Supabase SQL Editor
+5. Run new management + CS 12 migrations in Supabase SQL Editor
 6. Push to Vercel after verification
 5. Remove sub-topic-level rows from CS 12
 
