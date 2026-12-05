@@ -75,7 +75,7 @@ None — all 9 Science + 7 Management subjects present for both grades (28 total
 - Economics: MIGRATIONS CREATED (Class 11: 13 ch, Class 12: 16 ch)
 
 ## E. Incorrect Items
-- Computer Science Grade 12: 72 sub-topic rows instead of ~8 units
+- ~~Computer Science Grade 12: 72 sub-topic rows instead of ~8 units~~ — FIXED (migration 20261205170800: 7 units, 76 chapters)
 - Mathematics Grade 11: 27 chapters may include sub-topics
 
 ## F. Database Problems
