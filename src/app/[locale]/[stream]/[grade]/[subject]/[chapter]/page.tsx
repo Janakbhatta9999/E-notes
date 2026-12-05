@@ -14,11 +14,28 @@ export async function generateMetadata({
 }: {
   params: Promise<{ locale: string; stream: string; grade: string; subject: string; chapter: string }>;
 }): Promise<Metadata> {
-  const { locale, chapter } = await params;
+  const { locale, stream, grade, subject, chapter } = await params;
   if (!isLocale(locale)) return {};
+  const academicData = await getPublicAcademicData();
+  let hasResources = false;
+  if (academicData.status === "ready") {
+    const streamRow = academicData.streams.find((s) => s.slug === stream);
+    const gradeNumber = /^grade-(\d+)$/.exec(grade)?.[1];
+    const gradeRow = academicData.grades.find((g) => g.number === Number(gradeNumber));
+    const subjectRow = academicData.subjects.find(
+      (s) => s.stream_id === streamRow?.id && s.grade_id === gradeRow?.id && s.slug === subject,
+    );
+    const chapterRow = subjectRow
+      ? academicData.chapters.find((c) => c.subject_id === subjectRow.id && c.slug === chapter)
+      : null;
+    if (chapterRow) {
+      hasResources = academicData.resources.some((r) => r.chapter_id === chapterRow.id);
+    }
+  }
   return {
     title: chapter.replace(/-/g, " "),
     description: messages[locale].chapterPageIntro,
+    robots: hasResources ? undefined : { index: false, follow: true },
   };
 }
 
