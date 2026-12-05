@@ -36,6 +36,13 @@ export async function generateMetadata({
     title: chapter.replace(/-/g, " "),
     description: messages[locale].chapterPageIntro,
     robots: hasResources ? undefined : { index: false, follow: true },
+    alternates: {
+      canonical: `/${locale}/${stream}/${grade}/${subject}/${chapter}`,
+      languages: {
+        en: `/en/${stream}/${grade}/${subject}/${chapter}`,
+        ne: `/ne/${stream}/${grade}/${subject}/${chapter}`,
+      },
+    },
   };
 }
 
@@ -99,6 +106,18 @@ async function ChapterPageContent({ params }: ChapterPageProps) {
 
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "Article",
+            headline: chapterName,
+            description: chapter.description_en || messages[locale].chapterPageIntro,
+            inLanguage: locale,
+          }),
+        }}
+      />
       <PageHeader
         locale={locale}
         eyebrow={unitName || (ne ? "अध्याय" : "Chapter")}

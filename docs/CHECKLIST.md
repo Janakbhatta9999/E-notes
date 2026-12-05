@@ -1,7 +1,7 @@
 # eNotes Nepal — Implementation Checklist
 
 ## Phase 0 — Audit
-- [ ] Produce docs/AUDIT.md
+- [x] Produce docs/AUDIT.md
 - [ ] Owner reviews audit
 
 ## Phase 1 — Trust and hygiene
@@ -17,12 +17,12 @@
 - [x] Remove keywords meta tag
 - [ ] Reduce repeated "Browse resources" CTAs
 - [x] docs/CURRICULUM_TODO.md
-- [ ] curriculumEdition field displayed on subject page
+- [x] curriculumEdition field displayed on subject page
 
 ## Phase 2 — Content system
 - [ ] Move to Markdown/MDX with front matter
 - [ ] Front matter schema with CI validation
-- [ ] Standard chapter note template (docs/NOTE_TEMPLATE.md)
+- [x] Standard chapter note template (docs/NOTE_TEMPLATE.md)
 - [ ] KaTeX server-side rendering
 - [ ] Auto-generated TOC
 - [ ] SVG diagrams with alt text
@@ -33,11 +33,11 @@
 ## Phase 3 — SEO
 - [x] sitemap.xml (already existed, includes chapters)
 - [x] robots.txt (already existed, blocks /api/)
-- [ ] Canonical URLs on every page
+- [x] Canonical URLs on every page
 - [ ] Open Graph / Twitter cards
-- [ ] JSON-LD structured data
-- [ ] hreflang (once /ne exists)
-- [ ] One <h1> per page
+- [x] JSON-LD structured data
+- [x] hreflang (once /ne exists)
+- [x] One <h1> per page
 - [ ] Internal links (breadcrumbs, prev/next)
 - [x] noindex for empty chapters
 - [ ] All primary content in initial HTML
@@ -52,7 +52,7 @@
 - [ ] Skip-to-content, visible focus
 - [ ] Keyboard operable
 - [ ] Colour contrast >= 4.5:1
-- [ ] Meaningful link text
+- [x] Meaningful link text
 - [ ] aria-live loading states
 - [ ] No duplicate landmarks
 - [ ] lang on html
@@ -90,10 +90,10 @@
 ## Phase 8 — Search, analytics, reliability
 - [ ] Search improvements
 - [ ] Filters verified
-- [ ] Empty-results state
+- [x] Empty-results state
 - [ ] Privacy-friendly analytics
-- [ ] Custom 404/error pages
-- [ ] Security headers
+- [x] Custom 404/error pages
+- [x] Security headers
 - [ ] Uptime check
 - [ ] Backups
 - [ ] Dependabot/Renovate

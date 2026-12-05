@@ -17,6 +17,7 @@ const notoDevanagari = Noto_Sans_Devanagari({
 })
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
   title: {
     template: `%s | ${siteConfig.name}`,
     default: `Free NEB Grade 11 & 12 Notes, Past Papers | ${siteConfig.name}`,
@@ -73,6 +74,9 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="flex flex-col min-h-screen">
+        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:bg-white focus:px-3 focus:py-2 focus:rounded">
+          Skip to content
+        </a>
         {children}
       </body>
     </html>

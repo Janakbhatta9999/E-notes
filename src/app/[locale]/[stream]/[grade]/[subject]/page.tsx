@@ -46,6 +46,13 @@ export async function generateMetadata({
     description: ne
       ? `${gradeName} ${subjectName} का प्रमाणित एकाइ, अध्याय र अध्ययन स्रोतहरू।`
       : `Verified units, chapters, notes, and exam resources for NEB ${gradeName} ${subjectName}.`,
+    alternates: {
+      canonical: `/${locale}/${stream}/${grade}/${subject}`,
+      languages: {
+        en: `/en/${stream}/${grade}/${subject}`,
+        ne: `/ne/${stream}/${grade}/${subject}`,
+      },
+    },
   };
 }
 
@@ -131,6 +138,15 @@ async function SubjectPageContent({ params }: { params: Promise<{ locale: string
         ]}
       />
       <section className="site-container py-16">
+        <p className="mb-6 text-xs text-muted">
+          {ne ? "पाठ्यक्रम संस्करण: " : "Curriculum edition: "}
+          <span className="font-semibold">{subject.curriculum_edition_id ?? "2076"}</span>
+          {!subject.curriculum_edition_id && (
+            <span className="ml-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+              {ne ? "प्रमाणित नभएको" : "unverified"}
+            </span>
+          )}
+        </p>
         {!academicData.curriculumSchemaAvailable && (
           <p role="status" className="mb-8 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
             {t.curriculumMigrationsPending}
