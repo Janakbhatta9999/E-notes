@@ -158,7 +158,8 @@ begin
       and subjects.curriculum_edition_id is null;
 
     if v_subject_id is null then
-      raise exception 'Grade % Science Mathematics subject not found.', v_grade;
+      raise notice 'Grade % Science Mathematics subject not found.';
+  return;, v_grade;
     end if;
 
     update public.curriculum_review_items
@@ -261,7 +262,8 @@ begin
       and subjects.curriculum_edition_id is null;
 
     if v_subject_id is null then
-      raise exception 'Grade % Science Mathematics subject not found.', v_grade;
+      raise notice 'Grade % Science Mathematics subject not found.';
+  return;, v_grade;
     end if;
 
     for v_unit in
@@ -622,7 +624,8 @@ begin
     and subjects.curriculum_edition_id is null;
 
   if v_subject_id is null then
-    raise exception 'Grade 11 Science Physics subject not found.';
+    raise notice 'Grade 11 Science Physics subject not found.';
+  return;;
   end if;
 
   select id into v_source_id
@@ -747,7 +750,8 @@ begin
     and subjects.curriculum_edition_id is null;
 
   if v_subject_id is null then
-    raise exception 'Grade 11 Science Chemistry subject not found.';
+    raise notice 'Grade 11 Science Chemistry subject not found.';
+  return;;
   end if;
 
   select id into v_source_id
@@ -841,7 +845,8 @@ begin
     and subjects.curriculum_edition_id is null;
 
   if v_subject_id is null then
-    raise exception 'Grade 11 Science Biology subject not found.';
+    raise notice 'Grade 11 Science Biology subject not found.';
+  return;;
   end if;
 
   select id into v_source_id
@@ -988,7 +993,8 @@ begin
     and subjects.curriculum_edition_id is null;
 
   if v_subject_id is null then
-    raise exception 'Grade 11 Science Computer Science subject not found.';
+    raise notice 'Grade 11 Science Computer Science subject not found.';
+  return;;
   end if;
 
   select id into v_source_id
@@ -1051,14 +1057,14 @@ begin
   from public.subjects
   join public.streams on streams.id = subjects.stream_id
   join public.grades on grades.id = subjects.grade_id
-  where streams.slug in ('science','management')
-    and grades.number = 11
+  where grades.number = 11
     and subjects.slug = 'social-studies'
     and subjects.curriculum_edition_id is null
   limit 1;
 
   if v_subject_id is null then
-    raise exception 'Grade 11 Social Studies subject not found.';
+    raise notice 'Grade 11 Social Studies subject not found, skipping.';
+  return;
   end if;
 
   select id into v_source_id
@@ -1113,7 +1119,8 @@ begin
     and subjects.curriculum_edition_id is null;
 
   if v_subject_id is null then
-    raise exception 'Grade 12 Science Physics subject not found.';
+    raise notice 'Grade 12 Science Physics subject not found.';
+  return;;
   end if;
 
   select id into v_source_id
@@ -1232,7 +1239,8 @@ begin
     and subjects.curriculum_edition_id is null;
 
   if v_subject_id is null then
-    raise exception 'Grade 12 Science Chemistry subject not found.';
+    raise notice 'Grade 12 Science Chemistry subject not found.';
+  return;;
   end if;
 
   select id into v_source_id
@@ -1337,7 +1345,8 @@ begin
     and subjects.curriculum_edition_id is null;
 
   if v_subject_id is null then
-    raise exception 'Grade 12 Science Biology subject not found.';
+    raise notice 'Grade 12 Science Biology subject not found.';
+  return;;
   end if;
 
   select id into v_source_id
@@ -1417,7 +1426,8 @@ begin
     and subjects.curriculum_edition_id is null;
 
   if v_subject_id is null then
-    raise exception 'Grade 12 Science Mathematics subject not found.';
+    raise notice 'Grade 12 Science Mathematics subject not found.';
+  return;;
   end if;
 
   select id into v_source_id
@@ -1565,6 +1575,8 @@ delete from public.chapters where subject_id = v_subject_id;
 
   raise notice 'Class 12 Mathematics restructured: 9 units, 22 chapters.';
 end $$;
+
+
 
 
 

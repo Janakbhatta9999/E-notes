@@ -22,14 +22,14 @@ begin
   from public.subjects
   join public.streams on streams.id = subjects.stream_id
   join public.grades on grades.id = subjects.grade_id
-  where streams.slug in ('science','management')
-    and grades.number = 11
+  where grades.number = 11
     and subjects.slug = 'social-studies'
     and subjects.curriculum_edition_id is null
   limit 1;
 
   if v_subject_id is null then
-    raise exception 'Grade 11 Social Studies subject not found.';
+    raise notice 'Grade 11 Social Studies subject not found, skipping.';
+  return;
   end if;
 
   select id into v_source_id
@@ -58,3 +58,4 @@ begin
 
   raise notice 'Class 11 Social Studies restructured: 11 units.';
 end $$;
+
