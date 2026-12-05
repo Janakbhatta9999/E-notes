@@ -8,12 +8,7 @@ declare
   v_chapter record;
   v_chapter_slug text;
   v_grade integer;
-  v_subjects cursor for
-    select subjects.id, grades.number
-    from public.subjects
-    join public.grades on grades.id = subjects.grade_id
-    where subjects.slug = 'english'
-    order by grades.number, subjects.id;
+  v_rec record;
 begin
   select id into v_source_id
   from public.curriculum_sources
@@ -26,7 +21,15 @@ begin
     returning id into v_source_id;
   end if;
 
-  for v_subject_id, v_grade in v_subjects loop
+  for v_rec in
+    select subjects.id as sid, grades.number as gnum
+    from public.subjects
+    join public.grades on grades.id = subjects.grade_id
+    where subjects.slug = 'english'
+    order by grades.number, subjects.id
+  loop
+    v_subject_id := v_rec.sid;
+    v_grade := v_rec.gnum;
     update public.resources set chapter_id = null where chapter_id in (select id from public.chapters where subject_id = v_subject_id);
     delete from public.chapters where subject_id = v_subject_id;
     delete from public.units where subject_id = v_subject_id;
