@@ -38,6 +38,9 @@ export function Footer({ locale }: { locale: Locale }) {
               <Link href={`/${locale}/about`} className="hover:text-white">{t.about}</Link>
               <Link href={`/${locale}/contact`} className="hover:text-white">{t.contact}</Link>
               <Link href={`/${locale}/report-issue`} className="hover:text-white">{t.reportIssue}</Link>
+              <Link href={`/${locale}/privacy`} className="hover:text-white">Privacy</Link>
+              <Link href={`/${locale}/terms`} className="hover:text-white">Terms</Link>
+              <Link href={`/${locale}/copyright`} className="hover:text-white">Copyright</Link>
             </div>
           </div>
         </div>

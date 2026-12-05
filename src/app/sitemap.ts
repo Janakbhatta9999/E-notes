@@ -13,6 +13,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/about",
     "/contact",
     "/report-issue",
+    "/privacy",
+    "/terms",
+    "/copyright",
   ];
 
   const entries: MetadataRoute.Sitemap = [];
