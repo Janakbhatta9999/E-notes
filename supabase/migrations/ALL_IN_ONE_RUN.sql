@@ -158,7 +158,7 @@ begin
       and subjects.curriculum_edition_id is null;
 
     if v_subject_id is null then
-      raise notice 'Grade % Science Mathematics subject not found.';
+      raise notice 'Grade Science Mathematics subject not found.';
   return;
     end if;
 
@@ -262,7 +262,7 @@ begin
       and subjects.curriculum_edition_id is null;
 
     if v_subject_id is null then
-      raise notice 'Grade % Science Mathematics subject not found.';
+      raise notice 'Grade Science Mathematics subject not found.';
   return;
     end if;
 
@@ -1575,6 +1575,7 @@ delete from public.chapters where subject_id = v_subject_id;
 
   raise notice 'Class 12 Mathematics restructured: 9 units, 22 chapters.';
 end $$;
+
 
 
 

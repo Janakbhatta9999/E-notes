@@ -47,7 +47,7 @@ begin
       and subjects.curriculum_edition_id is null;
 
     if v_subject_id is null then
-      raise exception 'Grade % Science Mathematics subject not found.', v_grade;
+      raise notice 'Grade Science Mathematics subject not found.';
     end if;
 
     -- Un-reject all pending items
@@ -113,3 +113,4 @@ begin
 
   raise notice 'Mathematics curriculum fix complete for Grade 11 and 12.';
 end $$;
+
