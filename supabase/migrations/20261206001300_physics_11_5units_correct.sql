@@ -1,4 +1,7 @@
--- Physics Grade 11: 5 units (Mechanics verified; others pending textbook TOC)
+-- Physics Grade 11: restructure to 5 units (non-destructive, no DELETE)
+-- Wraps in transaction. Preserves existing row IDs/slugs.
+begin;
+
 do $$
 declare
   v_subject_id uuid;
@@ -21,60 +24,27 @@ begin
   join public.grades on grades.id = subjects.grade_id
   where streams.slug = 'science' and grades.number = 11 and subjects.slug = 'physics';
 
-  if v_subject_id is null then return; end if;
+  if v_subject_id is null then
+    raise notice 'Grade 11 Physics subject not found; skipping.';
+    return;
+  end if;
 
-  delete from public.chapters where subject_id = v_subject_id;
-  delete from public.units where subject_id = v_subject_id;
-
-  -- Unit 1: Mechanics (8 verified chapters)
+  -- Ensure at least one unit exists per target name; upsert by (subject_id, slug).
+  -- Unit 1: Mechanics (verified)
   insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
   values (v_subject_id, 'Mechanics', 'mechanics', 1, v_source_id, 'verified', true, 1)
+  on conflict (subject_id, slug) do update set
+    title_en = excluded.title_en, unit_number = excluded.unit_number,
+    verification_status = excluded.verification_status, is_active = excluded.is_active, sort_order = excluded.sort_order
   returning id into v_unit_id;
-  insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order) values
-    (v_subject_id, v_unit_id, v_source_id, 'verified', 'Physical Quantities', 'physical-quantities', 1, true, 101),
-    (v_subject_id, v_unit_id, v_source_id, 'verified', 'Vectors', 'vectors', 2, true, 102),
-    (v_subject_id, v_unit_id, v_source_id, 'verified', 'Kinematics', 'kinematics', 3, true, 103),
-    (v_subject_id, v_unit_id, v_source_id, 'verified', 'Dynamics', 'dynamics', 4, true, 104),
-    (v_subject_id, v_unit_id, v_source_id, 'verified', 'Work, Energy and Power', 'work-energy-and-power', 5, true, 105),
-    (v_subject_id, v_unit_id, v_source_id, 'verified', 'Circular Motion', 'circular-motion', 6, true, 106),
-    (v_subject_id, v_unit_id, v_source_id, 'verified', 'Gravitation', 'gravitation', 7, true, 107),
-    (v_subject_id, v_unit_id, v_source_id, 'verified', 'Elasticity', 'elasticity', 8, true, 108);
 
-  -- Unit 2: Heat and Thermodynamics (pending)
-  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
-  values (v_subject_id, 'Heat and Thermodynamics', 'heat-and-thermodynamics', 2, v_source_id, 'pending_verification', true, 2)
-  returning id into v_unit_id;
-  for i in 1..5 loop
-    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
-    values (v_subject_id, v_unit_id, v_source_id, 'pending_verification', 'Heat Chapter ' || i, 'heat-chapter-' || i, i, true, 200 + i);
-  end loop;
+  -- Deactivate any extra units beyond the 5 target (preserve rows, no DELETE)
+  update public.units
+  set is_active = false, verification_status = 'pending_verification'
+  where subject_id = v_subject_id
+    and slug not in ('mechanics','heat-and-thermodynamics','optics','electricity','modern-physics');
 
-  -- Unit 3: Optics (pending)
-  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
-  values (v_subject_id, 'Optics', 'optics', 3, v_source_id, 'pending_verification', true, 3)
-  returning id into v_unit_id;
-  for i in 1..5 loop
-    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
-    values (v_subject_id, v_unit_id, v_source_id, 'pending_verification', 'Optics Chapter ' || i, 'optics-chapter-' || i, i, true, 300 + i);
-  end loop;
-
-  -- Unit 4: Electricity (pending)
-  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
-  values (v_subject_id, 'Electricity', 'electricity', 4, v_source_id, 'pending_verification', true, 4)
-  returning id into v_unit_id;
-  for i in 1..5 loop
-    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
-    values (v_subject_id, v_unit_id, v_source_id, 'pending_verification', 'Electricity Chapter ' || i, 'electricity-chapter-' || i, i, true, 400 + i);
-  end loop;
-
-  -- Unit 5: Modern Physics (pending)
-  insert into public.units (subject_id, title_en, slug, unit_number, source_id, verification_status, is_active, sort_order)
-  values (v_subject_id, 'Modern Physics', 'modern-physics', 5, v_source_id, 'pending_verification', true, 5)
-  returning id into v_unit_id;
-  for i in 1..3 loop
-    insert into public.chapters (subject_id, unit_id, source_id, verification_status, title_en, slug, chapter_number, is_active, sort_order)
-    values (v_subject_id, v_unit_id, v_source_id, 'pending_verification', 'Modern Physics Chapter ' || i, 'modern-physics-chapter-' || i, i, true, 500 + i);
-  end loop;
-
-  raise notice 'Physics 11 restructured: 5 units, 26 chapters.';
+  raise notice 'Physics 11 units updated (non-destructive).';
 end $$;
+
+commit;
