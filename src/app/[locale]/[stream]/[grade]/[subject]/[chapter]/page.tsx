@@ -9,7 +9,7 @@ import { ResourceGrid } from "@/components/public/ResourceGrid";
 import { getPublicAcademicData } from "@/data/academic-repository";
 import { isLocale, messages } from "@/i18n";
 
-export async function generateMetadata({
+export const revalidate = 3600;
   params,
 }: {
   params: Promise<{ locale: string; stream: string; grade: string; subject: string; chapter: string }>;
