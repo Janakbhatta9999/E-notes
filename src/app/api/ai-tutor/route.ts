@@ -167,7 +167,35 @@ function staticStreamResponse(text: string, sources: Source[]) {
   return sseResponse(body);
 }
 
+const ipRateLimit = new Map<string, { count: number; resetAt: number }>();
+const dailyCount = { count: 0, resetAt: Date.now() + 86400000 };
+const RATE_LIMIT = 20;
+const RATE_WINDOW = 3600000;
+const DAILY_LIMIT = Number(process.env.AI_TUTOR_DAILY_LIMIT ?? 100);
+
+function checkRateLimit(ip: string): boolean {
+  const now = Date.now();
+  if (now > dailyCount.resetAt) {
+    dailyCount.count = 0;
+    dailyCount.resetAt = now + 86400000;
+  }
+  if (dailyCount.count >= DAILY_LIMIT) return false;
+  const entry = ipRateLimit.get(ip);
+  if (!entry || now > entry.resetAt) {
+    ipRateLimit.set(ip, { count: 1, resetAt: now + RATE_WINDOW });
+    dailyCount.count += 1;
+    return true;
+  }
+  if (entry.count >= RATE_LIMIT) return false;
+  entry.count += 1;
+  dailyCount.count += 1;
+  return true;
+}
 export async function POST(request: Request) {
+  const ip = request.headers.get("x-forwarded-for") ?? "unknown";
+  if (!checkRateLimit(ip)) {
+    return Response.json({ error: "Rate limit exceeded. Try again later." }, { status: 429 });
+  }
   const apiKey = process.env.EXPLABS_API_KEY;
   if (!apiKey) {
     return Response.json({ error: "The AI Study Assistant is not configured." }, { status: 503 });
@@ -268,7 +296,7 @@ export async function POST(request: Request) {
         ...messages,
       ],
     }),
-    signal: request.signal,
+    signal: AbortSignal.any([request.signal, AbortSignal.timeout(30000)]),
   });
 
   if (!upstream.ok) {
