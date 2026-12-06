@@ -74,7 +74,7 @@
 ## Phase 6 — Nepali i18n
 - [ ] /ne route
 - [ ] Message catalogue
-- [ ] Language toggle
+- [x] Language toggle
 - [ ] Devanagari font subsetting
 - [ ] Native speaker review
 - [ ] hreflang pairs

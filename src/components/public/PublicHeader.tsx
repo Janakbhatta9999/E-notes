@@ -68,6 +68,13 @@ export function PublicHeader({ locale }: { locale: Locale }) {
           })}
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <Link
+            href={pathname.replace(/^\/(en|ne)/, locale === "en" ? "/ne" : "/en")}
+            className="rounded-lg border border-white/20 px-3 py-2 text-xs font-bold"
+            aria-label="Switch language"
+          >
+            {locale === "en" ? "ने" : "EN"}
+          </Link>
           <AuthNav locale={locale} />
           <details ref={mobileMenuRef} className="relative lg:hidden">
             <summary className="grid h-10 w-10 cursor-pointer list-none place-items-center rounded-lg border border-white/20" aria-label={t.openMenu}>
