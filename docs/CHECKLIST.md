@@ -96,11 +96,11 @@
 - [x] Security headers
 - [ ] Uptime check
 - [ ] Backups
-- [ ] Dependabot/Renovate
+- [x] Dependabot/Renovate
 - [ ] Unit tests
 - [ ] E2E tests
 - [ ] CI pipeline
-- [ ] PR template
+- [x] PR template
 
 ## Definition of done
 - [ ] docs/AUDIT.md
