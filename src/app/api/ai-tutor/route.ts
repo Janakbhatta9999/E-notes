@@ -190,6 +190,9 @@ async function checkRateLimit(ip: string): Promise<boolean> {
   if (dailyCount.count >= DAILY_LIMIT) return false;
 
   if (!ratelimit) {
+    if (process.env.NODE_ENV === "production") {
+      return false; // fail closed
+    }
     dailyCount.count += 1;
     return true;
   }
@@ -199,6 +202,9 @@ async function checkRateLimit(ip: string): Promise<boolean> {
 }
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for") ?? "unknown";
+  if (!ratelimit && process.env.NODE_ENV === "production") {
+    return Response.json({ error: "AI tutor temporarily unavailable." }, { status: 503 });
+  }
   if (!(await checkRateLimit(ip))) {
     return Response.json({ error: "Rate limit exceeded. Try again later." }, { status: 429 });
   }
