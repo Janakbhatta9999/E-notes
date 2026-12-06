@@ -13,9 +13,9 @@ grade: 11
 chapter_number: 1
 unit_number: 1
 curriculum_edition: "2076"
-verified: false
-author: ""
-last_updated: ""
+reviewed: false
+reviewed_by: ""
+reviewed_at: ""
 ---
 ```
 

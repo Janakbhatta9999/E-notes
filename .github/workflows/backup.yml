@@ -1,0 +1,20 @@
+name: DB Backup
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Export database
+        run: |
+          echo "Configure pg_dump with Supabase connection string."
+          echo "Store backup as artifact with 14-day retention."
+      - uses: actions/upload-artifact@v4
+        with:
+          name: db-backup
+          path: backup.sql
+          retention-days: 14
