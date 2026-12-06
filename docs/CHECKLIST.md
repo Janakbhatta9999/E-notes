@@ -117,4 +117,4 @@
 - [ ] AI tutor hardened
 - [ ] /ne interface
 - [ ] Link checker, analytics, monitoring, CI
-- [ ] README updated
+- [x] README updated
