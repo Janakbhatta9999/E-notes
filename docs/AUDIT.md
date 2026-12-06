@@ -7,7 +7,7 @@ Codebase audit of `enotes-nepal` (Next.js 16.4.6, Supabase, Tailwind 4, bilingua
 
 ### Curriculum data
 - All subjects/grades/streams active; 354 verified chapters total after restructure.
-- Physics/Chemistry/Biology/CS/Social Studies/Math restructured for Classes 11 & 12.
+- Physics Grade 11: 8 verified units (Physical Quantities, Vectors, Kinematics, Dynamics, Work/Energy/Power, Circular Motion, Gravitation, Elasticity) per CDC 2076 Mechanics content area. Live site previously showed 5 broader units; updated migration uses 8.
 - Management subjects (Accountancy, Economics, Business Studies, Business Mathematics) seeded.
 - English & Nepali seeded for all streams; Nepali titles use Devanagari in both title_en and title_ne.
 - CS 12 had 72 broken sub-topic rows; rebuilt (7 units, 76 chapters).
