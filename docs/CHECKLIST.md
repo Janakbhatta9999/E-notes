@@ -23,7 +23,7 @@
 - [ ] Move to Markdown/MDX with front matter
 - [ ] Front matter schema with CI validation
 - [x] Standard chapter note template (docs/NOTE_TEMPLATE.md)
-- [ ] KaTeX server-side rendering
+- [x] KaTeX server-side rendering
 - [ ] Auto-generated TOC
 - [ ] SVG diagrams with alt text
 - [ ] Previous/Next chapter links (already in chapter page)
