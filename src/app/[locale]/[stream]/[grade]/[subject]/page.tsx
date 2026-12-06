@@ -22,7 +22,7 @@ const resourceSections: Array<{
   { type: "reference", labelKey: "reference" },
 ];
 
-export const revalidate = 3600;
+export async function generateMetadata({
   params,
 }: {
   params: Promise<{ locale: string; stream: string; grade: string; subject: string }>;
