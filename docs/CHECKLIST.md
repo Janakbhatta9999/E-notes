@@ -94,7 +94,7 @@
 - [ ] Privacy-friendly analytics
 - [x] Custom 404/error pages
 - [x] Security headers
-- [ ] Uptime check
+- [x] Sentry error reporting integrated
 - [ ] Backups
 - [x] Dependabot/Renovate
 - [ ] Unit tests
