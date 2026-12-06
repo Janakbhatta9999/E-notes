@@ -34,7 +34,10 @@ Codebase audit of `enotes-nepal` (Next.js 16.4.6, Supabase, Tailwind 4, bilingua
 - Build passes (73 static pages).
 - Remaining: Lighthouse audit, image optimization, font subsetting.
 
-## Verification
+## Source of truth
+- Curriculum tree (units/chapters) lives in Supabase (public.units, public.chapters).
+- The "corrected master" is the user-provided curriculum document (not stored as a file yet).
+- Validation should use Supabase as the single source of truth.
 - `npm run build` passes.
 - `tsc --noEmit` passes.
 - 45 integration tests pass.

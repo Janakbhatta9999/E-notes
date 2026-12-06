@@ -12,6 +12,13 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async redirects() {
+    return [
+      { source: "/:locale/past-papers", destination: "/:locale", permanent: true },
+      { source: "/:locale/past-papers/:path*", destination: "/:locale", permanent: true },
+      { source: "/:locale/resources/grade-12-physics-past-paper-2080", destination: "/:locale", permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

@@ -6,7 +6,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
   const staticPaths = [
     "",
-    "/past-papers",
     "/model-questions",
     "/search",
     "/ai-tutor",
@@ -41,7 +40,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
                 url: `${baseUrl}/${locale}/${stream.slug}/grade-${grade.number}/${subject.slug}`,
               });
               const chapters = academicData.chapters.filter((ch) => ch.subject_id === subject.id);
+              const publishedChapterIds = new Set(
+                academicData.resources
+                  .filter((r) => r.chapter_id)
+                  .map((r) => r.chapter_id as string),
+              );
               for (const chapter of chapters) {
+                if (!publishedChapterIds.has(chapter.id)) continue;
                 entries.push({
                   url: `${baseUrl}/${locale}/${stream.slug}/grade-${grade.number}/${subject.slug}/${chapter.slug}`,
                 });

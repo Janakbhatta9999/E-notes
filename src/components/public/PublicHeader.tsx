@@ -17,7 +17,6 @@ export function PublicHeader({ locale }: { locale: Locale }) {
   const links = [
     { href: `/${locale}/science`, label: t.science },
     { href: `/${locale}/management`, label: t.management },
-    { href: `/${locale}/past-papers`, label: t.pastPapers },
     { href: `/${locale}/model-questions`, label: t.modelQuestions },
     { href: `/${locale}/search`, label: t.search },
     ...(aiTutorEnabled ? [{ href: `/${locale}/ai-tutor`, label: t.aiTutorShort }] : []),
