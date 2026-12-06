@@ -167,33 +167,39 @@ function staticStreamResponse(text: string, sources: Source[]) {
   return sseResponse(body);
 }
 
-const ipRateLimit = new Map<string, { count: number; resetAt: number }>();
+import { Ratelimit } from "@upstash/ratelimit";
+import { Redis } from "@upstash/redis";
+
+const redis = process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
+  ? new Redis({ url: process.env.UPSTASH_REDIS_REST_URL, token: process.env.UPSTASH_REDIS_REST_TOKEN })
+  : null;
+
+const ratelimit = redis
+  ? new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(20, "1 h"), analytics: true })
+  : null;
+
 const dailyCount = { count: 0, resetAt: Date.now() + 86400000 };
-const RATE_LIMIT = 20;
-const RATE_WINDOW = 3600000;
 const DAILY_LIMIT = Number(process.env.AI_TUTOR_DAILY_LIMIT ?? 100);
 
-function checkRateLimit(ip: string): boolean {
+async function checkRateLimit(ip: string): Promise<boolean> {
   const now = Date.now();
   if (now > dailyCount.resetAt) {
     dailyCount.count = 0;
     dailyCount.resetAt = now + 86400000;
   }
   if (dailyCount.count >= DAILY_LIMIT) return false;
-  const entry = ipRateLimit.get(ip);
-  if (!entry || now > entry.resetAt) {
-    ipRateLimit.set(ip, { count: 1, resetAt: now + RATE_WINDOW });
+
+  if (!ratelimit) {
     dailyCount.count += 1;
     return true;
   }
-  if (entry.count >= RATE_LIMIT) return false;
-  entry.count += 1;
-  dailyCount.count += 1;
-  return true;
+  const { success } = await ratelimit.limit(ip);
+  if (success) dailyCount.count += 1;
+  return success;
 }
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for") ?? "unknown";
-  if (!checkRateLimit(ip)) {
+  if (!(await checkRateLimit(ip))) {
     return Response.json({ error: "Rate limit exceeded. Try again later." }, { status: 429 });
   }
   const apiKey = process.env.EXPLABS_API_KEY;
