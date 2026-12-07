@@ -63,7 +63,7 @@ export async function PATCH(
       return Response.json({ error: error.message }, { status: 400 });
     }
     log.info({ resourceId: id, status: nextStatus }, "Resource status updated");
-revalidateTag("academic-data", "max");
+    try { revalidateTag("academic-data", "max"); } catch {}
     return Response.json({ ok: true });
   }
 
@@ -97,7 +97,7 @@ revalidateTag("academic-data", "max");
   }
 
   log.info({ resourceId: id }, "Resource updated");
-  revalidateTag("academic-data", "max");
+  try { revalidateTag("academic-data", "max"); } catch {}
   return Response.json({ ok: true, id });
 }
 
