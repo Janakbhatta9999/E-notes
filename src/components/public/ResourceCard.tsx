@@ -1,9 +1,10 @@
 import Link from "next/link";
-import type { ChapterRow, GradeRow, ResourceRow, StreamRow, SubjectRow, UnitRow } from "@/lib/supabase/database.types";
+import type { ChapterRow, GradeRow, StreamRow, SubjectRow, UnitRow } from "@/lib/supabase/database.types";
+import type { PublicResource } from "@/data/academic-repository";
 import { messages, type Locale } from "@/i18n";
 
 type ResourceCardProps = {
-  resource: ResourceRow;
+  resource: PublicResource;
   locale: Locale;
   academic: {
     streams: StreamRow[];

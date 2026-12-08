@@ -1,6 +1,7 @@
 import { createPublicSupabaseClient } from "@/lib/supabase/server";
 import { createLogger } from "@/lib/logger";
 import type { IssueReportRow } from "@/lib/supabase/database.types";
+import { readJsonBody } from "@/lib/http/read-json-body";
 
 const log = createLogger({ route: 'report-issue' });
 
@@ -15,9 +16,16 @@ const allowedIssueTypes = new Set<IssueReportRow["issue_type"]>([
 const rateLimitWindowMs = 10 * 60 * 1000;
 const rateLimitMax = 5;
 const rateLimitBuckets = new Map<string, number[]>();
+const maxTrackedClients = 1000;
 
 function isRateLimited(clientKey: string) {
   const now = Date.now();
+  if (!rateLimitBuckets.has(clientKey) && rateLimitBuckets.size >= maxTrackedClients) {
+    for (const [key, entries] of rateLimitBuckets) {
+      if (entries.every((ts) => now - ts >= rateLimitWindowMs)) rateLimitBuckets.delete(key);
+    }
+    if (rateLimitBuckets.size >= maxTrackedClients) return true;
+  }
   const timestamps = (rateLimitBuckets.get(clientKey) ?? []).filter((ts) => now - ts < rateLimitWindowMs);
   if (timestamps.length >= rateLimitMax) {
     rateLimitBuckets.set(clientKey, timestamps);
@@ -25,13 +33,6 @@ function isRateLimited(clientKey: string) {
   }
   timestamps.push(now);
   rateLimitBuckets.set(clientKey, timestamps);
-  if (rateLimitBuckets.size > 500) {
-    for (const [key, entries] of rateLimitBuckets.entries()) {
-      if (entries.every((ts) => now - ts >= rateLimitWindowMs)) {
-        rateLimitBuckets.delete(key);
-      }
-    }
-  }
   return false;
 }
 
@@ -46,10 +47,10 @@ function normalizeResourceUrl(value: unknown): string | null {
   const trimmed = value.trim();
   if (!trimmed) return null;
   if (trimmed.length > 500) return null;
-  if (trimmed.startsWith("/")) return trimmed;
+  if (trimmed.startsWith("/")) return /^\/(?!\/)[^\\\r\n\t]*$/.test(trimmed) ? trimmed : null;
   try {
     const parsed = new URL(trimmed);
-    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+    if ((parsed.protocol === "http:" || parsed.protocol === "https:") && !parsed.username && !parsed.password) {
       return parsed.toString();
     }
   } catch {
@@ -79,12 +80,11 @@ export async function POST(request: Request) {
     return Response.json({ error: "Database connection is not configured." }, { status: 503 });
   }
 
-  let payload: unknown;
-  try {
-    payload = await request.json();
-  } catch {
-    return Response.json({ error: "Invalid request payload." }, { status: 400 });
-  }
+  const parsed = await readJsonBody(request, 12 * 1024);
+  if (!parsed.ok) return Response.json({
+    error: parsed.status === 413 ? "The issue report is too large." : "Invalid request payload.",
+  }, { status: parsed.status });
+  const payload = parsed.data;
 
   if (typeof payload !== "object" || payload === null) {
     return Response.json({ error: "Invalid request payload." }, { status: 400 });

@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
+vi.mock('next/cache', () => ({ revalidateTag: vi.fn() }))
+
 vi.mock('@/lib/auth/admin', () => ({
   requireAdminApi: vi.fn(),
   getAdminSession: vi.fn(),

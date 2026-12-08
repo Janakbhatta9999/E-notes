@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createBrowserSupabaseClient, useBrowserReady } from "@/lib/supabase/browser";
 import type { Locale } from "@/i18n";
 import { messages } from "@/i18n";
+import { PhoneAuthForm } from "./PhoneAuthForm";
 
 type AuthMode = "sign-in" | "sign-up";
 type SupabaseClient = ReturnType<typeof createBrowserSupabaseClient>;
@@ -22,6 +23,7 @@ export function AuthPanel({ locale }: { locale: Locale }) {
   const client: SupabaseClient = initialized ? createBrowserSupabaseClient() : null;
   const callbackError = initialized ? getCallbackError() : null;
   const [mode, setMode] = useState<AuthMode>("sign-in");
+  const [method, setMethod] = useState<"email" | "phone">("email");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -142,69 +144,82 @@ export function AuthPanel({ locale }: { locale: Locale }) {
         </svg>
         {t.continueWithGoogle}
       </button>
-      <p className="mt-2 text-center text-xs leading-5 text-muted">{t.authGoogleSetup}</p>
-
-      <div className="my-6 flex items-center gap-3 text-xs text-muted">
-        <span className="h-px flex-1 bg-border" />
-        <span>{t.orContinueWithEmail}</span>
-        <span className="h-px flex-1 bg-border" />
+      <div className="my-5 grid grid-cols-2 gap-1 rounded-xl bg-page-bg p-1" role="group" aria-label={locale === "ne" ? "साइन इन विधि" : "Sign-in method"}>
+        {(["email", "phone"] as const).map((option) => (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={method === option}
+            disabled={pending}
+            onClick={() => { setMethod(option); setError(null); setNotice(null); }}
+            className="min-h-11 rounded-lg px-3 text-sm font-bold text-muted hover:text-brand-dark aria-pressed:bg-white aria-pressed:text-science aria-pressed:shadow-sm"
+          >
+            {option === "email" ? t.email : locale === "ne" ? "फोन" : "Phone"}
+          </button>
+        ))}
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label htmlFor="auth-email" className="mb-1.5 block text-sm font-semibold text-brand-dark">{t.email}</label>
-          <input
-            id="auth-email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            disabled={unavailable || pending}
-            className="w-full rounded-lg border border-border px-3 py-2.5 text-sm text-brand-dark outline-none focus:border-science focus:ring-2 focus:ring-science/20 disabled:bg-page-bg"
-          />
-        </div>
-        <div>
-          <label htmlFor="auth-password" className="mb-1.5 block text-sm font-semibold text-brand-dark">{t.password}</label>
-          <input
-            id="auth-password"
-            name="password"
-            type="password"
-            autoComplete={mode === "sign-up" ? "new-password" : "current-password"}
-            minLength={6}
-            required
-            disabled={unavailable || pending}
-            className="w-full rounded-lg border border-border px-3 py-2.5 text-sm text-brand-dark outline-none focus:border-science focus:ring-2 focus:ring-science/20 disabled:bg-page-bg"
-          />
-        </div>
+      {(error ?? callbackError) && (
+        <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error ?? callbackError}</p>
+      )}
+      {!initialized && <p role="status" className="mb-4 text-sm text-muted">{t.authLoading}</p>}
+      {initialized && !client && <p role="alert" className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{t.authNotConfigured}</p>}
 
-        {(error ?? callbackError) && (
-          <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-            {error ?? callbackError}
+      {method === "phone" ? (
+        <PhoneAuthForm client={client} locale={locale} pending={pending} setPending={setPending}
+          onSignedIn={() => router.replace("/" + locale)} />
+      ) : (
+        <>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label htmlFor="auth-email" className="mb-1.5 block text-sm font-semibold text-brand-dark">{t.email}</label>
+              <input
+                id="auth-email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+                disabled={unavailable || pending}
+                className="w-full rounded-lg border border-border px-3 py-2.5 text-sm text-brand-dark outline-none focus:border-science focus:ring-2 focus:ring-science/20 disabled:bg-page-bg"
+              />
+            </div>
+            <div>
+              <label htmlFor="auth-password" className="mb-1.5 block text-sm font-semibold text-brand-dark">{t.password}</label>
+              <input
+                id="auth-password"
+                name="password"
+                type="password"
+                autoComplete={mode === "sign-up" ? "new-password" : "current-password"}
+                minLength={6}
+                required
+                disabled={unavailable || pending}
+                className="w-full rounded-lg border border-border px-3 py-2.5 text-sm text-brand-dark outline-none focus:border-science focus:ring-2 focus:ring-science/20 disabled:bg-page-bg"
+              />
+            </div>
+
+            {notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
+
+            <button
+              type="submit"
+              disabled={unavailable || pending}
+              className="w-full rounded-lg bg-science px-4 py-3 text-sm font-bold text-white hover:bg-science-dark dark:bg-science-dark dark:text-black dark:hover:bg-science-light transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {pending ? t.authWorking : mode === "sign-in" ? t.signIn : t.signUp}
+            </button>
+          </form>
+
+          <p className="mt-5 text-center text-sm text-muted">
+            {mode === "sign-in" ? t.authNeedAccount : t.authHaveAccount}{" "}
+            <button
+              type="button"
+              onClick={() => changeMode(mode === "sign-in" ? "sign-up" : "sign-in")}
+              className="font-bold text-science hover:text-science-dark dark:text-science-dark dark:hover:text-science-light"
+            >
+              {mode === "sign-in" ? t.signUp : t.signIn}
+            </button>
           </p>
-        )}
-        {notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
-        {!initialized && <p role="status" className="text-sm text-muted">{t.authLoading}</p>}
-        {initialized && !client && <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{t.authNotConfigured}</p>}
-
-        <button
-          type="submit"
-          disabled={unavailable || pending}
-          className="w-full rounded-lg bg-science px-4 py-3 text-sm font-bold text-white hover:bg-science-dark dark:bg-science-dark dark:text-black dark:hover:bg-science-light transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {pending ? t.authWorking : mode === "sign-in" ? t.signIn : t.signUp}
-        </button>
-      </form>
-
-      <p className="mt-5 text-center text-sm text-muted">
-        {mode === "sign-in" ? t.authNeedAccount : t.authHaveAccount}{" "}
-        <button
-          type="button"
-          onClick={() => changeMode(mode === "sign-in" ? "sign-up" : "sign-in")}
-          className="font-bold text-science hover:text-science-dark dark:text-science-dark dark:hover:text-science-light"
-        >
-          {mode === "sign-in" ? t.signUp : t.signIn}
-        </button>
-      </p>
+        </>
+      )}
     </section>
   );
 }

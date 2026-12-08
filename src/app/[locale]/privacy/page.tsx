@@ -14,9 +14,10 @@ export default function PrivacyPage() {
         <section>
           <h2 className="text-xl font-bold">What we collect</h2>
           <p>
-            eNotes Nepal does not require sign-in. We do not collect personal information such as
-            names, emails, or phone numbers. Basic anonymous usage data (page views, device type)
-            may be collected via privacy-friendly analytics.
+            You can browse study materials without an account. If you choose to sign in, Supabase
+            Auth processes the email address or phone number associated with your account. When you
+            choose phone sign-in, the configured SMS provider processes your number to deliver the
+            verification code. Basic anonymous usage data may be collected for analytics.
           </p>
         </section>
         <section>
@@ -38,8 +39,8 @@ export default function PrivacyPage() {
         <section>
           <h2 className="text-xl font-bold">Data deletion</h2>
           <p>
-            Since we do not store personal data, there is nothing to delete. If you have questions,
-            contact us via the Contact page.
+            To request deletion of your optional account or ask about the information associated with
+            it, contact us via the Contact page.
           </p>
         </section>
         <section>

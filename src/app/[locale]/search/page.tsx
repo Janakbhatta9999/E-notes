@@ -68,7 +68,7 @@ async function SearchPageContent({
   const typeFilter = singleFilter(filters.type);
   const languageFilter = singleFilter(filters.language);
   const normalizedQuery = query.toLocaleLowerCase(ne ? "ne-NP" : "en-NP");
-  const academicData = await getPublicAcademicData();
+  const academicData = await getPublicAcademicData(Boolean(normalizedQuery));
   const gradeNumber = gradeFilter ? Number(gradeFilter) : null;
   const grade = gradeNumber && academicData.status === "ready"
     ? academicData.grades.find((item) => item.number === gradeNumber)

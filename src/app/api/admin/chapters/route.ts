@@ -2,6 +2,7 @@ import { requireAdminApi } from "@/lib/auth/admin";
 import type { ChapterRow } from "@/lib/supabase/database.types";
 import { createLogger } from "@/lib/logger";
 import { slugify } from "@/lib/validation/resource";
+import { invalidateCatalogue } from "@/lib/catalogue-cache";
 
 const log = createLogger({ route: 'admin/chapters' });
 
@@ -57,6 +58,7 @@ export async function POST(request: Request) {
   }
 
   log.info({ chapterId: data.id, subjectId }, "Chapter created");
+  invalidateCatalogue();
   return Response.json({ ok: true, id: data.id }, { status: 201 });
 }
 
@@ -101,5 +103,6 @@ export async function PATCH(request: Request) {
   }
 
   log.info({ ids, verificationStatus, isActive }, "Chapters updated");
+  invalidateCatalogue();
   return Response.json({ ok: true });
 }

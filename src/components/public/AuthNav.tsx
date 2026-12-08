@@ -50,7 +50,7 @@ export function AuthNav({ locale }: { locale: Locale }) {
   const menuRef = useRef<HTMLDivElement>(null);
 
   const [open, setOpen] = useState(false);
-  const [email, setEmail] = useState<string | null>(null);
+  const [accountLabel, setAccountLabel] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -68,7 +68,8 @@ export function AuthNav({ locale }: { locale: Locale }) {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
       if (active) {
-        setEmail(session?.user.email ?? null);
+        const user = session?.user;
+        setAccountLabel(user?.email || (user?.phone ? "•••• " + user.phone.slice(-4) : null));
         setError(null);
         setLoading(false);
       }
@@ -78,7 +79,8 @@ export function AuthNav({ locale }: { locale: Locale }) {
       .then(({ data, error: sessionError }) => {
         if (!active) return;
         if (sessionError) setError(sessionError.message);
-        setEmail(data.session?.user.email ?? null);
+        const user = data.session?.user;
+        setAccountLabel(user?.email || (user?.phone ? "•••• " + user.phone.slice(-4) : null));
         setLoading(false);
       })
       .catch((cause: unknown) => {
@@ -148,7 +150,7 @@ export function AuthNav({ locale }: { locale: Locale }) {
     }
   }
 
-  const userInitial = email?.trim().charAt(0).toUpperCase() || null;
+  const userInitial = accountLabel?.trim().charAt(0).toUpperCase() || null;
 
   return (
     <div ref={menuRef} className="relative">
@@ -158,7 +160,7 @@ export function AuthNav({ locale }: { locale: Locale }) {
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label={t.profileMenu}
-        className="inline-flex h-10 items-center gap-2 rounded-full border border-white/20 bg-white/5 pl-1.5 pr-3 text-xs font-semibold text-white transition-colors hover:border-white/35 hover:bg-white/15"
+        className="inline-flex h-10 items-center gap-2 rounded-full border border-white/20 bg-white/5 pl-1.5 pr-3 text-xs font-semibold text-white transition-colors hover:border-white/35 hover:bg-white/15 max-[379px]:w-10 max-[379px]:justify-center max-[379px]:p-0"
       >
         <span className={`relative grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold ${
           userInitial ? "bg-science text-white" : "bg-white/15 text-slate-100"
@@ -174,13 +176,13 @@ export function AuthNav({ locale }: { locale: Locale }) {
             </svg>
           )}
         </span>
-        <span className="font-bold tracking-wide text-slate-100">
+        <span className="font-bold tracking-wide text-slate-100 max-[379px]:hidden">
           {locale === "en" ? "EN" : "ने"}
         </span>
         <svg
           aria-hidden="true"
           viewBox="0 0 20 20"
-          className={`h-3.5 w-3.5 fill-current text-slate-300 transition-transform ${open ? "rotate-180" : ""}`}
+          className={`h-3.5 w-3.5 fill-current text-slate-300 transition-transform max-[379px]:hidden ${open ? "rotate-180" : ""}`}
         >
           <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clipRule="evenodd" />
         </svg>
@@ -195,7 +197,7 @@ export function AuthNav({ locale }: { locale: Locale }) {
           <div className="rounded-xl bg-page-bg p-3">
             {initialized && supabase && loading ? (
               <div className="h-10 animate-pulse rounded-lg bg-border/60" />
-            ) : email ? (
+            ) : accountLabel ? (
               <div className="flex items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-science text-sm font-bold text-white">
@@ -205,8 +207,8 @@ export function AuthNav({ locale }: { locale: Locale }) {
                     <p className="text-[11px] font-bold uppercase tracking-wider text-management">
                       {t.signedInLabel}
                     </p>
-                    <p className="truncate text-xs font-semibold text-brand-dark" title={email}>
-                      {email}
+                    <p className="truncate text-xs font-semibold text-brand-dark" title={accountLabel}>
+                      {accountLabel}
                     </p>
                   </div>
                 </div>

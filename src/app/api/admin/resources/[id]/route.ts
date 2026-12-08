@@ -2,7 +2,7 @@ import { requireAdminApi } from "@/lib/auth/admin";
 import { syncStorageBucketForStatus } from "@/app/api/admin/resources/route";
 import { validateResourcePayload } from "@/lib/validation/resource";
 import { createLogger } from "@/lib/logger";
-import { revalidateTag } from "next/cache";
+import { invalidateCatalogue } from "@/lib/catalogue-cache";
 
 const log = createLogger({ route: 'admin/resources/[id]' });
 
@@ -63,7 +63,7 @@ export async function PATCH(
       return Response.json({ error: error.message }, { status: 400 });
     }
     log.info({ resourceId: id, status: nextStatus }, "Resource status updated");
-    try { revalidateTag("academic-data", "max"); } catch {}
+    invalidateCatalogue();
     return Response.json({ ok: true });
   }
 
@@ -97,7 +97,7 @@ export async function PATCH(
   }
 
   log.info({ resourceId: id }, "Resource updated");
-  try { revalidateTag("academic-data", "max"); } catch {}
+  invalidateCatalogue();
   return Response.json({ ok: true, id });
 }
 
@@ -127,5 +127,6 @@ export async function DELETE(
   }
 
   log.info({ resourceId: id }, "Resource deleted");
+  invalidateCatalogue();
   return Response.json({ ok: true });
 }

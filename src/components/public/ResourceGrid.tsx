@@ -1,9 +1,10 @@
 import { messages, type Locale } from "@/i18n";
-import type { ChapterRow, GradeRow, ResourceRow, StreamRow, SubjectRow, UnitRow } from "@/lib/supabase/database.types";
+import type { ChapterRow, GradeRow, StreamRow, SubjectRow, UnitRow } from "@/lib/supabase/database.types";
+import type { PublicResource } from "@/data/academic-repository";
 import { ResourceCard } from "@/components/public/ResourceCard";
 
 type ResourceGridProps = {
-  resources: ResourceRow[];
+  resources: PublicResource[];
   locale: Locale;
   emptyMessage?: string;
   academic: {

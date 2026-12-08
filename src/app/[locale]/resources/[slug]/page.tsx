@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { ContentLoading } from "@/components/public/ContentLoading";
 import { DatabaseSetupNotice } from "@/components/public/DatabaseSetupNotice";
 import { PageHeader } from "@/components/public/PageHeader";
-import { getPublicAcademicData } from "@/data/academic-repository";
+import { getPublicAcademicData, getPublishedResource } from "@/data/academic-repository";
 import { createPublicSupabaseClient } from "@/lib/supabase/server";
 import { isLocale, messages } from "@/i18n";
 
@@ -16,9 +16,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale, slug } = await params;
   if (!isLocale(locale)) return {};
-  const academicData = await getPublicAcademicData();
-  if (academicData.status !== "ready") return { title: slug };
-  const resource = academicData.resources.find((item) => item.slug === slug);
+  const resource = await getPublishedResource(slug);
   if (!resource) return { title: slug };
   return {
     title: resource.title,
@@ -58,12 +56,11 @@ export default function ResourcePage({ params }: { params: Promise<{ locale: str
 async function ResourcePageContent({ params }: { params: Promise<{ locale: string; slug: string }> }) {
   const { locale, slug } = await params;
   if (!isLocale(locale)) notFound();
-  const academicData = await getPublicAcademicData();
+  const [academicData, resource] = await Promise.all([getPublicAcademicData(), getPublishedResource(slug)]);
   if (academicData.status === "unconfigured") {
     return <section className="site-container py-16"><DatabaseSetupNotice locale={locale} /></section>;
   }
 
-  const resource = academicData.resources.find((item) => item.slug === slug);
   if (!resource) notFound();
 
   const ne = locale === "ne";

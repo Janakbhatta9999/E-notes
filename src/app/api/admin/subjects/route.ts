@@ -1,6 +1,7 @@
 import { requireAdminApi } from "@/lib/auth/admin";
 import { slugify } from "@/lib/validation/resource";
 import { createLogger } from "@/lib/logger";
+import { invalidateCatalogue } from "@/lib/catalogue-cache";
 
 const log = createLogger({ route: 'admin/subjects' });
 
@@ -47,6 +48,7 @@ export async function POST(request: Request) {
   }
 
   log.info({ subjectId: data.id }, "Subject created");
+  invalidateCatalogue();
   return Response.json({ ok: true, id: data.id }, { status: 201 });
 }
 
@@ -80,5 +82,6 @@ export async function PATCH(request: Request) {
   }
 
   log.info({ subjectId: id, isActive }, "Subject updated");
+  invalidateCatalogue();
   return Response.json({ ok: true });
 }

@@ -3,6 +3,7 @@ import { requireAdminApi } from "@/lib/auth/admin";
 import { validateResourcePayload } from "@/lib/validation/resource";
 import type { Database } from "@/lib/supabase/database.types";
 import { createLogger } from "@/lib/logger";
+import { invalidateCatalogue } from "@/lib/catalogue-cache";
 
 const log = createLogger({ route: 'admin/resources' });
 
@@ -99,5 +100,6 @@ export async function POST(request: Request) {
   }
 
   log.info({ resourceId: data.id, slug: data.slug, status: validated.data.status }, "Resource created");
+  invalidateCatalogue();
   return Response.json({ ok: true, id: data.id, slug: data.slug }, { status: 201 });
 }

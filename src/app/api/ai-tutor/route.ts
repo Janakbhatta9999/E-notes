@@ -1,5 +1,6 @@
 import { createPublicSupabaseClient } from "@/lib/supabase/server";
 import { createLogger } from "@/lib/logger";
+import { readJsonBody } from "@/lib/http/read-json-body";
 import type { Locale } from "@/i18n";
 
 const log = createLogger({ route: 'ai-tutor' });
@@ -218,22 +219,11 @@ export async function POST(request: Request) {
     return Response.json({ error: "The study resource database is not configured." }, { status: 503 });
   }
 
-  const contentLength = Number(request.headers.get("content-length") ?? 0);
-  if (contentLength > maxRequestLength) {
-    return Response.json({ error: "The chat request is too large." }, { status: 413 });
-  }
-
-  const rawBody = await request.text();
-  if (rawBody.length > maxRequestLength) {
-    return Response.json({ error: "The chat request is too large." }, { status: 413 });
-  }
-
-  let payload: unknown;
-  try {
-    payload = JSON.parse(rawBody);
-  } catch {
-    return Response.json({ error: "The chat request must contain valid JSON." }, { status: 400 });
-  }
+  const parsed = await readJsonBody(request, maxRequestLength);
+  if (!parsed.ok) return Response.json({
+    error: parsed.status === 413 ? "The chat request is too large." : "The chat request must contain valid JSON.",
+  }, { status: parsed.status });
+  const payload = parsed.data;
 
   if (typeof payload !== "object" || payload === null) {
     return Response.json({ error: "The chat request is invalid." }, { status: 400 });

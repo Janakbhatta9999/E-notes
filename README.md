@@ -34,9 +34,11 @@ If Supabase is not configured, public pages show a setup notice instead of silen
 
 ## Authentication
 
-Visit `/en/auth` or `/ne/auth` to create an account or sign in with email/password or Google. Authentication uses the existing Supabase URL and publishable key; no service-role key is sent to the browser. Learning pages remain public.
+Visit `/en/auth` or `/ne/auth` to create an account or sign in with email and password, Google, or a phone number. The app uses the Supabase publishable key and keeps learning pages public.
 
 In Supabase Authentication > Providers, enable Email and Google and configure Google's client ID and secret. In Google Cloud, add the Supabase callback URL shown in the Google provider settings (typically `https://<project-ref>.supabase.co/auth/v1/callback`) as an authorized redirect URI. In Supabase Authentication > URL Configuration, allow both app callback URLs for each origin you use (for local development, `http://localhost:3000/en/auth`, `http://localhost:3000/ne/auth`, and the same paths on `http://127.0.0.1:3000`; add the corresponding paths for your deployed domain). Email confirmation behavior is controlled by the Supabase project's Email provider settings.
+
+For phone sign-in, enable the Phone provider in Supabase Authentication and configure an SMS provider there. The app uses six-digit SMS codes and accepts international numbers or Nepali mobile numbers with the +977 prefix inferred. Phone sign-in can create a student account. Keep SMS credentials in Supabase and review the project's Auth rate limits before enabling delivery. See the [Supabase phone sign-in guide](https://supabase.com/docs/guides/auth/phone-login) for provider setup and fixed test codes.
 
 ## Configure the AI Study Assistant
 
