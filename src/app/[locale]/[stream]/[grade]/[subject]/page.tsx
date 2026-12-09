@@ -6,6 +6,7 @@ import { ContentLoading } from "@/components/public/ContentLoading";
 import { PageHeader } from "@/components/public/PageHeader";
 import { DatabaseSetupNotice } from "@/components/public/DatabaseSetupNotice";
 import { ChapterExplorer, ProvisionalCurriculum, type ChapterExplorerItem } from "@/components/public/ChapterExplorer";
+import { englishDemo } from "@/content/english-demo";
 import { ResourceGrid } from "@/components/public/ResourceGrid";
 import { getPublicAcademicData } from "@/data/academic-repository";
 import { isLocale, messages } from "@/i18n";
@@ -80,6 +81,7 @@ async function SubjectPageContent({ params }: { params: Promise<{ locale: string
   const ne = locale === "ne";
   const t = messages[locale];
   const isManagement = stream.slug === "management";
+  const demo = englishDemo(grade.number, subject.slug);
   const accentTextClass = isManagement ? "text-management" : "text-science";
   const accentBgClass = isManagement ? "bg-management hover:bg-management-dark" : "bg-science hover:bg-science-dark";
   const streamName = ne ? stream.name_ne || stream.name_en : stream.name_en;
@@ -138,6 +140,7 @@ async function SubjectPageContent({ params }: { params: Promise<{ locale: string
         ]}
       />
       <section className="site-container py-16">
+        {demo && <p className="mb-6"><Link className="font-bold underline" href={`/${locale}/${streamSlug}/${gradeSlug}/${subjectSlug}/${demo.slug}`}>{demo.title} · Literature exercise answers</Link></p>}
         <p className="mb-6 text-xs text-muted">
           {ne ? "पाठ्यक्रम संस्करण: " : "Curriculum edition: "}
           <span className="font-semibold">{subject.curriculum_edition_id ?? "2076"}</span>

@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { ContentLoading } from "@/components/public/ContentLoading";
 import { DatabaseSetupNotice } from "@/components/public/DatabaseSetupNotice";
 import { PageHeader } from "@/components/public/PageHeader";
+import { englishDemo, EnglishExercises } from "@/content/english-demo";
 import { ResourceGrid } from "@/components/public/ResourceGrid";
 import { getPublicAcademicData } from "@/data/academic-repository";
 import { isLocale, messages } from "@/i18n";
@@ -83,7 +84,13 @@ async function ChapterPageContent({ params }: ChapterPageProps) {
     item.subject_id === subject.id &&
     item.slug === chapterSlug
   );
-  if (!chapter) notFound();
+  const candidate = englishDemo(grade.number, subject.slug);
+  const demo = candidate?.slug === chapterSlug ? candidate : undefined;
+  if (!chapter) {
+    if (!demo) notFound();
+    return <><PageHeader locale={locale} title={demo.title} eyebrow="English literature" description={demo.author}
+      breadcrumbs={[{ label: "English", href: `/${locale}/${streamSlug}/${gradeSlug}/${subjectSlug}` }]} /><EnglishExercises demo={demo} /></>;
+  }
 
   const ne = locale === "ne";
   const streamName = ne ? stream.name_ne || stream.name_en : stream.name_en;
@@ -131,6 +138,7 @@ async function ChapterPageContent({ params }: ChapterPageProps) {
           { label: subjectName, href: subjectHref },
         ]}
       />
+      {demo && <EnglishExercises demo={demo} />}
       <section className="site-container py-12 sm:py-16">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
